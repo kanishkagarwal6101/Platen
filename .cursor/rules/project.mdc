@@ -1,0 +1,18 @@
+---
+description: Project rules
+alwaysApply: true
+---
+- SPEC.md is the source of truth. Ask before departing from it.
+- TypeScript strict. No `any`. Validate every external input with Zod.
+- Money is integer minor units. Geometry is millimetres. Never mix units; suffix names (Mm, Pt, Px, Minor).
+- src/core is pure: no React, Next.js, Supabase or I/O.
+- Never trust a price, role, stage or approval sent by the client.
+- Change job stage only through advanceJob(). Create print files only from an approved proof snapshot.
+- Every new table needs RLS policies and a permission test in the same change.
+- Never weaken, skip or delete a failing test to make it pass.
+- Comment why, not what. Record new assumptions in DECISIONS.md.
+- Never commit secrets.
+- layoutDesign() is the single source of positioned shapes for the browser preview, the proof, the print PDF and the print PNG.
+- Requests for another customer's record return 404, not 403.
+- Next.js 16 uses proxy.ts exporting proxy, not middleware.ts.
+- If SPEC.md and the PRD disagree, the PRD wins.

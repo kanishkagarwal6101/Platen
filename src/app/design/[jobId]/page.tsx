@@ -1,0 +1,100 @@
+import { notFound } from "next/navigation";
+import { DesignerLoader } from "@/components/designer/designer-loader";
+import { parseDesign } from "@/core/layout/design";
+import { parseJobConfigQuery, defaultJobConfig } from "@/core/catalogue/job-config";
+import { requireUser } from "@/server/auth/session";
+import { loadCatalogue } from "@/server/catalogue/load-catalogue";
+import { getSupabasePublicConfig } from "@/server/env";
+import { createUserSupabase } from "@/server/supabase/user-client";
+import { loadTemplatesForProduct } from "@/server/templates/load-templates";
+import { z } from "zod";
+
+export const dynamic = "force-dynamic";
+
+const idSchema = z.string().uuid();
+
+export default async function DesignJobPage({
+  params,
+}: {
+  params: Promise<{ jobId: string }>;
+}) {
+  await requireUser();
+  const { jobId } = await params;
+  const parsed = idSchema.safeParse(jobId);
+  if (!parsed.success) {
+    notFound();
+  }
+
+  const supabase = await createUserSupabase();
+  const { data: jobRow, error } = await supabase
+    .from("jobs")
+    .select("id, product_id, config, quantity, working_design, artwork_source")
+    .eq("id", parsed.data)
+    .maybeSingle();
+  if (error || !jobRow) {
+    notFound();
+  }
+
+  const catalogue = await loadCatalogue();
+  const division = catalogue.divisions.find(
+    (row) => row.product.id === jobRow.product_id,
+  );
+  if (!division) {
+    notFound();
+  }
+  const product = division.product;
+  const fallback = defaultJobConfig(
+    product.config,
+    product.materials,
+    product.options,
+  );
+  const configRecord =
+    jobRow.config && typeof jobRow.config === "object"
+      ? (jobRow.config as Record<string, unknown>)
+      : {};
+  const job = parseJobConfigQuery(
+    {
+      w: String(configRecord.widthMm ?? fallback.widthMm),
+      h: String(configRecord.heightMm ?? fallback.heightMm),
+      qty: String(jobRow.quantity),
+      material:
+        typeof configRecord.materialId === "string"
+          ? configRecord.materialId
+          : fallback.materialId,
+      shape:
+        typeof configRecord.shape === "string" ? configRecord.shape : fallback.shape,
+    },
+    fallback,
+    product.config.shapes,
+  );
+  const templates = await loadTemplatesForProduct(product.id, product.slug);
+  const initialDesign = jobRow.working_design
+    ? parseDesign(jobRow.working_design)
+    : null;
+
+  return (
+    <DesignerLoader
+      product={{
+        slug: product.slug,
+        name: product.name,
+        divisionName: division.name,
+        description: division.description,
+        config: product.config,
+        materials: product.materials,
+        options: product.options,
+        tiers: product.tiers,
+      }}
+      job={job}
+      templates={templates.map((template) => ({
+        id: template.id,
+        name: template.name,
+        groupName: template.groupName,
+        design: template.design,
+      }))}
+      signedIn
+      supabaseConfigured={Boolean(getSupabasePublicConfig())}
+      jobId={jobRow.id}
+      initialDesign={initialDesign}
+    />
+  );
+}

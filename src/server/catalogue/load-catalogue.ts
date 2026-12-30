@@ -1,0 +1,189 @@
+import "server-only";
+
+import { z } from "zod";
+import { parseProductConfig } from "@/core/catalogue/product-config";
+import { getSupabasePublicConfig, getSupabaseSecretKey } from "@/server/env";
+import { createServiceSupabase } from "@/server/supabase/admin-client";
+import { createUserSupabase } from "@/server/supabase/user-client";
+import { localCatalogueSnapshot } from "./local-catalogue";
+import type {
+  CatalogueDivision,
+  CatalogueProduct,
+  CatalogueSnapshot,
+  ShopSettings,
+} from "./types";
+
+const SEED_SETTINGS: ShopSettings = { currency: "GBP", vatRateBp: 2000 };
+
+const divisionRowSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  name: z.string(),
+  code: z.string(),
+  description: z.string(),
+  sort_order: z.number().int(),
+  active: z.boolean(),
+});
+
+const productRowSchema = z.object({
+  id: z.string().uuid(),
+  division_id: z.string().uuid(),
+  slug: z.string(),
+  name: z.string(),
+  config: z.unknown(),
+  config_version: z.number().int(),
+  active: z.boolean(),
+});
+
+const materialRowSchema = z.object({
+  id: z.string().uuid(),
+  product_id: z.string().uuid(),
+  name: z.string(),
+  rate_per_cm2: z.number().int(),
+  swatch: z.string().nullable(),
+  active: z.boolean(),
+});
+
+const optionRowSchema = z.object({
+  id: z.string().uuid(),
+  product_id: z.string().uuid(),
+  group_key: z.string(),
+  label: z.string(),
+  price_per_unit: z.number().int(),
+  is_default: z.boolean(),
+  active: z.boolean(),
+});
+
+const tierRowSchema = z.object({
+  product_id: z.string().uuid(),
+  min_qty: z.number().int(),
+  discount_bp: z.number().int(),
+});
+
+export async function loadCatalogue(): Promise<CatalogueSnapshot> {
+  if (!getSupabasePublicConfig()) {
+    return localCatalogueSnapshot();
+  }
+
+  const supabase = await createUserSupabase();
+  const [divisions, products, materials, options, tiers, settings] =
+    await Promise.all([
+      supabase
+        .from("divisions")
+        .select("id, slug, name, code, description, sort_order, active")
+        .eq("active", true)
+        .order("sort_order"),
+      supabase
+        .from("products")
+        .select("id, division_id, slug, name, config, config_version, active")
+        .eq("active", true),
+      supabase
+        .from("materials")
+        .select("id, product_id, name, rate_per_cm2, swatch, active")
+        .eq("active", true),
+      supabase
+        .from("product_options")
+        .select("id, product_id, group_key, label, price_per_unit, is_default, active")
+        .eq("active", true),
+      supabase.from("price_tiers").select("product_id, min_qty, discount_bp"),
+      loadShopSettings(),
+    ]);
+
+  if (
+    divisions.error ||
+    products.error ||
+    materials.error ||
+    options.error ||
+    tiers.error
+  ) {
+    throw new Error("Could not load the catalogue from the database.");
+  }
+
+  const divisionRows = z.array(divisionRowSchema).parse(divisions.data ?? []);
+  const productRows = z.array(productRowSchema).parse(products.data ?? []);
+  const materialRows = z.array(materialRowSchema).parse(materials.data ?? []);
+  const optionRows = z.array(optionRowSchema).parse(options.data ?? []);
+  const tierRows = z.array(tierRowSchema).parse(tiers.data ?? []);
+
+  const assembled: CatalogueDivision[] = [];
+  for (const division of divisionRows) {
+    const productRow = productRows.find((row) => row.division_id === division.id);
+    if (!productRow) {
+      continue;
+    }
+    const product: CatalogueProduct = {
+      id: productRow.id,
+      slug: productRow.slug,
+      name: productRow.name,
+      divisionId: productRow.division_id,
+      config: parseProductConfig(productRow.config),
+      configVersion: productRow.config_version,
+      materials: materialRows
+        .filter((row) => row.product_id === productRow.id)
+        .map((row) => ({
+          id: row.id,
+          name: row.name,
+          ratePerCm2: row.rate_per_cm2,
+          swatch: row.swatch,
+        })),
+      options: optionRows
+        .filter((row) => row.product_id === productRow.id)
+        .map((row) => ({
+          id: row.id,
+          groupKey: row.group_key,
+          label: row.label,
+          pricePerUnit: row.price_per_unit,
+          isDefault: row.is_default,
+        })),
+      tiers: tierRows
+        .filter((row) => row.product_id === productRow.id)
+        .map((row) => ({ minQty: row.min_qty, discountBp: row.discount_bp })),
+    };
+    assembled.push({
+      id: division.id,
+      slug: division.slug,
+      name: division.name,
+      code: division.code,
+      description: division.description,
+      sortOrder: division.sort_order,
+      product,
+    });
+  }
+
+  return { source: "database", settings, divisions: assembled };
+}
+
+export async function loadProductBySlug(
+  slug: string,
+): Promise<{ snapshot: CatalogueSnapshot; division: CatalogueDivision } | undefined> {
+  const snapshot = await loadCatalogue();
+  const division = snapshot.divisions.find(
+    (row) => row.product.slug === slug || row.slug === slug,
+  );
+  if (!division) {
+    return undefined;
+  }
+  return { snapshot, division };
+}
+
+async function loadShopSettings(): Promise<ShopSettings> {
+  // Customers have no RLS policy on settings, so VAT is read with the service role.
+  if (!getSupabasePublicConfig() || !getSupabaseSecretKey()) {
+    return SEED_SETTINGS;
+  }
+  const supabase = createServiceSupabase();
+  const { data, error } = await supabase
+    .from("settings")
+    .select("key, value")
+    .in("key", ["currency", "vat_rate_bp"]);
+  if (error || !data) {
+    return SEED_SETTINGS;
+  }
+  const currencyRow = data.find((row) => row.key === "currency");
+  const vatRow = data.find((row) => row.key === "vat_rate_bp");
+  const currency =
+    typeof currencyRow?.value === "string" ? currencyRow.value : SEED_SETTINGS.currency;
+  const vatRateBp =
+    typeof vatRow?.value === "number" ? vatRow.value : SEED_SETTINGS.vatRateBp;
+  return { currency, vatRateBp };
+}
