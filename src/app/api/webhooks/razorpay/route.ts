@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getRazorpayConfig } from "@/server/env";
 import { apiError } from "@/server/http/errors";
 import { createRazorpayProvider } from "@/server/payments/razorpay-provider";
+import { recordAndProcessWebhook } from "@/server/checkout/webhook";
+import { getSupabasePublicConfig, getSupabaseSecretKey } from "@/server/env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +30,24 @@ export async function POST(request: Request) {
     );
   }
 
-  // Phase 5 will persist webhook_events and call markOrderPaid().
-  // Acknowledge quickly so Razorpay does not retry while later work is unfinished.
-  return NextResponse.json({ received: true, processed: false, phase: 0 });
+  const eventId = request.headers.get("x-razorpay-event-id") ?? "";
+  if (!eventId) {
+    return NextResponse.json(
+      apiError("MISSING_EVENT_ID", "x-razorpay-event-id is required."),
+      { status: 400 },
+    );
+  }
+
+  if (!getSupabasePublicConfig() || !getSupabaseSecretKey()) {
+    return NextResponse.json(
+      apiError(
+        "SUPABASE_NOT_CONFIGURED",
+        "Webhook received, but orders cannot be marked paid without Supabase.",
+      ),
+      { status: 503 },
+    );
+  }
+
+  const result = await recordAndProcessWebhook({ eventId, rawBody });
+  return NextResponse.json({ received: true, duplicate: result.duplicate });
 }

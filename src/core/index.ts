@@ -73,3 +73,27 @@ export type {
   CatalogueTier,
   JobConfig,
 } from "./catalogue/job-config";
+export { planAdvance, stagesAfterPayment, nextAdminStage } from "./pipeline/advance";
+export { canUnlockFiles, latestProof } from "./pipeline/unlock";
+export { canPayForJob } from "./pipeline/checkout-gate";
+export {
+  canDownloadProductionFiles,
+  productionDownloadBlockReason,
+} from "./pipeline/download-gate";
+export { canonicalJson } from "./proofs/canonical";
+export { accountingCsv, XERO_CSV_HEADERS, guardCsvCell } from "./accounting/csv";
+export {
+  CSV_MAX_BYTES,
+  CSV_MAX_ROWS,
+  PRINT_BATCH_SIZE,
+  parseCsvBytes,
+  parseCsvText,
+  designFieldNames,
+  sampleCsv,
+  suggestColumnMapping,
+  validateCsvMerge,
+  contactSheetPicks,
+  nextPrintBatch,
+  printBatchCount,
+  readCsvMerge,
+} from "./csv";

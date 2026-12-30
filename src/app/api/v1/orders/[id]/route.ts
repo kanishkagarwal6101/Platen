@@ -34,7 +34,24 @@ export async function GET(
       return jsonError(404, "NOT_FOUND", "Not found.");
     }
 
-    return NextResponse.json({ order: data });
+    const { data: jobs } = await supabase
+      .from("jobs")
+      .select("id, job_no, stage, files_status, quantity, gross_minor, artwork_source")
+      .eq("order_id", data.id)
+      .order("job_no");
+
+    return NextResponse.json({
+      order: data,
+      jobs: (jobs ?? []).map((job) => ({
+        id: job.id,
+        jobNo: job.job_no,
+        stage: job.stage,
+        filesStatus: job.files_status,
+        quantity: job.quantity,
+        grossMinor: job.gross_minor,
+        artworkSource: job.artwork_source,
+      })),
+    });
   } catch (error) {
     return handleAuthRouteError(error);
   }

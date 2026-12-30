@@ -6,6 +6,7 @@ import { getSupabasePublicConfig, getSupabaseSecretKey } from "@/server/env";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
 import { createUserSupabase } from "@/server/supabase/user-client";
 import { localCatalogueSnapshot } from "./local-catalogue";
+import { isMissingSchemaError } from "./schema-missing";
 import type {
   CatalogueDivision,
   CatalogueProduct,
@@ -89,13 +90,18 @@ export async function loadCatalogue(): Promise<CatalogueSnapshot> {
       loadShopSettings(),
     ]);
 
-  if (
-    divisions.error ||
-    products.error ||
-    materials.error ||
-    options.error ||
-    tiers.error
-  ) {
+  const catalogueErrors = [
+    divisions.error,
+    products.error,
+    materials.error,
+    options.error,
+    tiers.error,
+  ];
+  if (catalogueErrors.some((error) => isMissingSchemaError(error))) {
+    // Keys can be present before migrations. Seed keeps the storefront usable.
+    return localCatalogueSnapshot();
+  }
+  if (catalogueErrors.some((error) => error)) {
     throw new Error("Could not load the catalogue from the database.");
   }
 
@@ -176,8 +182,11 @@ async function loadShopSettings(): Promise<ShopSettings> {
     .from("settings")
     .select("key, value")
     .in("key", ["currency", "vat_rate_bp"]);
-  if (error || !data) {
+  if (error && isMissingSchemaError(error)) {
     return SEED_SETTINGS;
+  }
+  if (error || !data) {
+    throw new Error("Could not load shop settings from the database.");
   }
   const currencyRow = data.find((row) => row.key === "currency");
   const vatRow = data.find((row) => row.key === "vat_rate_bp");

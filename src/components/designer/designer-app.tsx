@@ -414,20 +414,20 @@ export function DesignerApp({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  async function persistJob() {
+  async function persistJob(): Promise<boolean> {
     if (!signedIn) {
       const next = `/design/draft?product=${encodeURIComponent(product.slug)}`;
       router.push(`/signup?next=${encodeURIComponent(next)}`);
-      return;
+      return false;
     }
     if (!supabaseConfigured) {
       setNotice("Saving needs Supabase. The draft is still in this browser.");
-      return;
+      return false;
     }
     const checked = validateDesign(design, rules);
     if (!checked.ok) {
       setNotice("This design cannot be printed. Move elements back into the safe area.");
-      return;
+      return false;
     }
     const payload = {
       productSlug: product.slug,
@@ -456,14 +456,42 @@ export function DesignerApp({
           ? (body as { error: { message: string } }).error.message
           : "Could not save the job.";
       setNotice(message);
-      return;
+      return false;
     }
     if (!jobId && typeof body === "object" && body !== null && "jobId" in body) {
       const id = (body as { jobId: string }).jobId;
       router.push(`/design/${id}`);
-      return;
+      return true;
     }
     setNotice("Saved to your account.");
+    return true;
+  }
+
+  async function createProof() {
+    if (!jobId) {
+      setNotice("Save the job before creating a proof.");
+      return;
+    }
+    const saved = await persistJob();
+    if (!saved) {
+      return;
+    }
+    const response = await fetch(`/api/v1/jobs/${jobId}/proofs`, { method: "POST" });
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const message =
+        typeof body === "object" &&
+        body !== null &&
+        "error" in body &&
+        typeof (body as { error?: { message?: string } }).error?.message === "string"
+          ? (body as { error: { message: string } }).error.message
+          : "Could not create the proof.";
+      setNotice(message);
+      return;
+    }
+    if (typeof body === "object" && body !== null && "proofId" in body) {
+      router.push(`/proofs/${(body as { proofId: string }).proofId}`);
+    }
   }
 
   async function onUpload(file: File, asLogo: boolean) {
@@ -635,6 +663,29 @@ export function DesignerApp({
           >
             {signedIn ? "Save job" : "Sign up to save"}
           </button>
+          <Link
+            href={`/proofs/preview?product=${encodeURIComponent(product.slug)}`}
+            className="inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-3 text-sm"
+          >
+            Preview proof
+          </Link>
+          {jobId ? (
+            <button
+              type="button"
+              className="inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-3 text-sm"
+              onClick={() => void createProof()}
+            >
+              Create proof
+            </button>
+          ) : null}
+          {signedIn ? (
+            <Link
+              href="/cart"
+              className="inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-3 text-sm"
+            >
+              Cart
+            </Link>
+          ) : null}
         </div>
       </header>
 

@@ -43,6 +43,8 @@ describe("protected paths", () => {
     expect(isProtectedPath("/checkout")).toBe(true);
     expect(isProtectedPath("/design/abc")).toBe(true);
     expect(isProtectedPath("/design/draft")).toBe(false);
+    expect(isProtectedPath("/proofs/preview")).toBe(false);
+    expect(isProtectedPath("/proofs/11111111-1111-4111-8111-000000000001")).toBe(true);
     expect(isProtectedPath("/login")).toBe(false);
     expect(isProtectedPath("/phase0")).toBe(false);
     expect(isAdminPath("/admin/jobs")).toBe(true);

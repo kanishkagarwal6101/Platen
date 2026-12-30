@@ -104,3 +104,46 @@ export async function PATCH(
     return handleAuthRouteError(error);
   }
 }
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const user = await requireUserApi();
+    const { id } = await context.params;
+    const parsedId = idSchema.safeParse(id);
+    if (!parsedId.success) {
+      return jsonError(404, "NOT_FOUND", "Not found.");
+    }
+    const accountId = await accountIdForUser(user.id);
+    if (!accountId) {
+      return jsonError(404, "NOT_FOUND", "Not found.");
+    }
+    const { createServiceSupabase } = await import("@/server/supabase/admin-client");
+    const supabase = createServiceSupabase();
+    const { data: job } = await supabase
+      .from("jobs")
+      .select("id, order_id, stage")
+      .eq("id", parsedId.data)
+      .maybeSingle();
+    if (!job) {
+      return jsonError(404, "NOT_FOUND", "Not found.");
+    }
+    const { data: order } = await supabase
+      .from("orders")
+      .select("account_id, status")
+      .eq("id", job.order_id)
+      .maybeSingle();
+    if (!order || order.account_id !== accountId) {
+      return jsonError(404, "NOT_FOUND", "Not found.");
+    }
+    if (job.stage !== "quote" || order.status !== "draft") {
+      return jsonError(409, "JOB_LOCKED", "This job can no longer be removed.");
+    }
+    await supabase.from("jobs").delete().eq("id", job.id);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return handleAuthRouteError(error);
+  }
+}

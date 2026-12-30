@@ -81,17 +81,17 @@ function drawItem(
   drawPath(page, item.pathMm, pageHeightPt, colour, { fill: true });
 }
 
-export async function renderPrintPdf(
+function addLayoutPage(
+  pdf: PDFDocument,
   layout: DesignLayout,
   options: PrintPdfOptions,
-): Promise<{ pdfBytes: Uint8Array; boxes: PrintBoxes }> {
+): PDFPage {
   const pageWidthPt = mmToPt(layout.pageWidthMm);
   const pageHeightPt = mmToPt(layout.pageHeightMm);
   const bleedPt = mmToPt(layout.bleedMm);
   const trimWidthPt = mmToPt(layout.trimWidthMm);
   const trimHeightPt = mmToPt(layout.trimHeightMm);
 
-  const pdf = await PDFDocument.create();
   const page = pdf.addPage([pageWidthPt, pageHeightPt]);
   page.setMediaBox(0, 0, pageWidthPt, pageHeightPt);
   page.setBleedBox(0, 0, pageWidthPt, pageHeightPt);
@@ -127,7 +127,15 @@ export async function renderPrintPdf(
       { fill: false, strokeWidthMm: 0.1 },
     );
   }
+  return page;
+}
 
+export async function renderPrintPdf(
+  layout: DesignLayout,
+  options: PrintPdfOptions,
+): Promise<{ pdfBytes: Uint8Array; boxes: PrintBoxes }> {
+  const pdf = await PDFDocument.create();
+  const page = addLayoutPage(pdf, layout, options);
   const pdfBytes = await pdf.save();
   return {
     pdfBytes,
@@ -137,4 +145,19 @@ export async function renderPrintPdf(
       trim: page.getTrimBox(),
     },
   };
+}
+
+/** One page per CSV row. Used for the main J1-PRINT.pdf (SPEC §8.4). */
+export async function renderPrintPdfPages(
+  layouts: readonly DesignLayout[],
+  options: PrintPdfOptions,
+): Promise<{ pdfBytes: Uint8Array }> {
+  if (layouts.length === 0) {
+    throw new Error("Cannot render a PDF with no pages.");
+  }
+  const pdf = await PDFDocument.create();
+  for (const layout of layouts) {
+    addLayoutPage(pdf, layout, options);
+  }
+  return { pdfBytes: await pdf.save() };
 }

@@ -119,6 +119,17 @@ export async function POST(request: Request) {
           needs_staff_check: true,
         })
         .eq("id", parsed.data.jobId);
+      try {
+        const { createProofVersion } = await import("@/server/proofs/create-proof");
+        await createProofVersion({
+          jobId: parsed.data.jobId,
+          actorId: user.id,
+          actorRole: "customer",
+          accountId,
+        });
+      } catch {
+        // Upload stays stored even if proof rendering fails; staff can re-issue.
+      }
     }
 
     return NextResponse.json({

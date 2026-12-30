@@ -20,6 +20,9 @@ export async function ShellHeader() {
           </Link>
           {user ? (
             <>
+              <Link href="/cart" className="hover:text-ink">
+                Cart
+              </Link>
               <Link href="/account" className="hover:text-ink">
                 Account
               </Link>

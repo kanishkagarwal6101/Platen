@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
     "/api/v1/fonts/**": ["./assets/fonts/**/*"],
     "/api/v1/designs/**": ["./assets/fonts/**/*"],
     "/api/v1/jobs/**": ["./assets/fonts/**/*"],
+    "/api/v1/proofs/**": ["./assets/fonts/**/*"],
+    "/api/v1/checkout/**": ["./assets/fonts/**/*"],
   },
   turbopack: {
     rules: {

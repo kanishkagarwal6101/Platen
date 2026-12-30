@@ -18,8 +18,17 @@ export type VerifyCheckoutInput = {
   signature: string;
 };
 
+export type FetchedPayment = {
+  providerPaymentId: string;
+  providerOrderId: string;
+  amountMinor: number;
+  currency: string;
+  status: string;
+};
+
 export type PaymentProvider = {
   createOrder(input: CreatePaymentOrderInput): Promise<CreatePaymentOrderResult>;
   verifyCheckoutSignature(input: VerifyCheckoutInput): boolean;
   verifyWebhookSignature(rawBody: string, signature: string): boolean;
+  fetchPayment(providerPaymentId: string): Promise<FetchedPayment>;
 };

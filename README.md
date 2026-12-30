@@ -6,7 +6,7 @@ Customers configure, design, proof, pay, track, and reorder online. Staff run ev
 
 This repository is the Digital Heroes selection assignment (PRD Level 2, v1.0, March 2026). Build rules live in [`SPEC.md`](./SPEC.md). Ambiguity resolutions live in [`DECISIONS.md`](./DECISIONS.md). The data model lives in [`docs/SCHEMA.md`](./docs/SCHEMA.md).
 
-**Status:** Phase 0 local proofs, Phase 1 foundations, Phase 2 catalogue/pricing, Phase 3 layout/print engine, and Phase 4 designer/uploads are in the repo. The hub, calculator, configurator, and visitor designer run without Supabase by using the seed catalogue. Saving jobs and storing uploads need a connected Supabase project. Live Vercel, Razorpay, and outbound email still need credentials. See [`docs/PHASE0.md`](./docs/PHASE0.md), [`docs/PHASE1.md`](./docs/PHASE1.md), [`docs/PHASE2.md`](./docs/PHASE2.md), [`docs/PHASE3.md`](./docs/PHASE3.md), and [`docs/PHASE4.md`](./docs/PHASE4.md).
+**Status:** Phase 0 local proofs, Phase 1 foundations, Phase 2 catalogue/pricing, Phase 3 layout/print engine, Phase 4 designer/uploads, and Phase 5 proofs/checkout/pipeline are in the repo. The hub, calculator, configurator, visitor designer, and local proof preview run without a migrated schema by using the seed catalogue. Saving jobs, approving stored proofs, and paying need a connected Supabase project with migrations applied. Razorpay keys are required to start checkout; missing keys return 503 and never mark an order paid. See [`docs/PHASE0.md`](./docs/PHASE0.md), [`docs/PHASE1.md`](./docs/PHASE1.md), [`docs/PHASE2.md`](./docs/PHASE2.md), [`docs/PHASE3.md`](./docs/PHASE3.md), [`docs/PHASE4.md`](./docs/PHASE4.md), and [`docs/PHASE5.md`](./docs/PHASE5.md).
 
 ---
 
@@ -87,7 +87,7 @@ docs/SCHEMA.md
    npm run dev
    ```
 
-   Open [http://localhost:3000](http://localhost:3000), [http://localhost:3000/calculator](http://localhost:3000/calculator), [http://localhost:3000/design/draft?product=race-event-numbers](http://localhost:3000/design/draft?product=race-event-numbers), and [http://localhost:3000/phase0](http://localhost:3000/phase0). The catalogue, instant price, and visitor designer work without credentials. Phase 0 print and PDF-preview checks also run without credentials. Payment and email routes return 503 until keys are set. Saving a job or storing an upload needs Supabase.
+   Open [http://localhost:3000](http://localhost:3000), [http://localhost:3000/calculator](http://localhost:3000/calculator), [http://localhost:3000/design/draft?product=race-event-numbers](http://localhost:3000/design/draft?product=race-event-numbers), [http://localhost:3000/proofs/preview](http://localhost:3000/proofs/preview), and [http://localhost:3000/phase0](http://localhost:3000/phase0). The catalogue, instant price, visitor designer, and local proof preview work without a migrated schema. Phase 0 print and PDF-preview checks also run without credentials. Payment and email routes return 503 until keys are set. Saving a job, storing an upload, or paying needs Supabase with migrations applied.
 
 4. Run the checks:
 
@@ -192,7 +192,11 @@ Catalogue, `priceJob`, the hub, the calculator, and `/products/[slug]` are in pl
 
 The Konva designer, templates, print-area constraints, local draft autosave, upload preflight, and print-readiness score are in place. Open `/design/draft?product=race-event-numbers` or use **Design this job** on a product page. Saving a job and storing uploads need Supabase. Details are in [`docs/PHASE4.md`](./docs/PHASE4.md).
 
-Later phases (proofs through polish) have not started. Each phase ends with passing tests. Do not start a phase while the previous one is failing.
+## Phase 5 status
+
+Proof versions, the approval gate, `advanceJob()`, checkout, webhook handling, TEST MODE invoices, and the accounting CSV are in place. Open `/proofs/preview` after designing, or `/cart` and `/checkout` when signed in. Apply `supabase/migrations/` including `20261230140000_phase5_checkout_lock.sql` before stored proofs and payments. Details are in [`docs/PHASE5.md`](./docs/PHASE5.md).
+
+Later phases (CSV merge through polish) have not started. Each phase ends with passing tests. Do not start a phase while the previous one is failing.
 
 ---
 
@@ -228,12 +232,13 @@ Use a **new** Vercel account and a **new** Supabase project. Do not reuse a pers
 | File | Purpose |
 |---|---|
 | [`SPEC.md`](./SPEC.md) | Build spec |
-| [`DECISIONS.md`](./DECISIONS.md) | PRD ambiguities and decisions D-1 to D-25 |
+| [`DECISIONS.md`](./DECISIONS.md) | PRD ambiguities and decisions D-1 to D-28 |
 | [`docs/SCHEMA.md`](./docs/SCHEMA.md) | Tables, relationships, RLS, storage |
 | [`docs/PHASE0.md`](./docs/PHASE0.md) | Phase 0 local proofs and blocked live checks |
 | [`docs/PHASE1.md`](./docs/PHASE1.md) | Phase 1 foundations, RLS, and permission tests |
 | [`docs/PHASE2.md`](./docs/PHASE2.md) | Phase 2 catalogue, pricing, and storefront |
 | [`docs/PHASE3.md`](./docs/PHASE3.md) | Phase 3 layout, fitText, and print engine |
 | [`docs/PHASE4.md`](./docs/PHASE4.md) | Phase 4 designer, constraints, uploads, and score |
+| [`docs/PHASE5.md`](./docs/PHASE5.md) | Phase 5 proofs, checkout, pipeline, invoices |
 | [`.env.example`](./.env.example) | Environment variable names only |
 | [`.cursor/rules/project.mdc`](./.cursor/rules/project.mdc) | Always-on project rules |

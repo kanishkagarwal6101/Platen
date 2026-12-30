@@ -24,6 +24,8 @@ export type PrintNameParts = {
   productCode: string;
   approvalDate: Date;
   jobNo: number;
+  rowNo?: number;
+  firstMappedValue?: string;
 };
 
 export type PrintEngineResult = {
@@ -89,7 +91,11 @@ export async function renderPrintFiles(args: {
   const png = renderPrintPng(production, args.rules.dpi);
 
   const output = args.names
-    ? printOutputLabel({ jobNo: args.names.jobNo })
+    ? printOutputLabel({
+        jobNo: args.names.jobNo,
+        rowNo: args.names.rowNo,
+        firstMappedValue: args.names.firstMappedValue,
+      })
     : null;
 
   return {

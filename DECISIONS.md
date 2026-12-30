@@ -39,6 +39,9 @@ Copied and adapted from `SPEC.md` §2.
 | D-23 | Template `radius` in seed JSON is stored on a 1 × 1 trim | Treat that radius as a fraction of `min(trim.w, trim.h)` when converting to millimetres | One rounded template can open at any product size |
 | D-24 | Contrast needs a background colour; some templates store `background.colour` as null | Score contrast against `#FFFFFF` when the background is null | Unprinted stock is previewed as white unless a fill is chosen |
 | D-25 | Uploads when Supabase is not configured | Preview locally and return `stored: false`. Do not report a successful store | Visitors and reviewers can still inspect a file without pretending Storage exists |
+| D-26 | Catalogue when Supabase keys exist but migrations have not been applied | If PostgREST reports a missing table (`PGRST205` / `42P01`), catalogue and templates fall back to the seed copy. Other query errors still fail | A connected project without schema should not blank the storefront. After migrations exist, the database remains the source of truth |
+| D-27 | Accounting CSV due date is not specified | Due date equals the invoice date | The brief does not give payment terms. Matching dates keeps the export honest |
+| D-28 | Proof review without a saved job | `/proofs/preview` renders a watermarked PNG from the local draft. It does not create a version or record an approval | Reviewers can exercise the proof UI before Supabase schema is applied |
 
 ---
 
@@ -302,6 +305,36 @@ Copied and adapted from `SPEC.md` §2.
 **Decision.** If Storage is not configured, inspect the file on `POST /api/v1/uploads/preview` and return `stored: false`. The designer says the file was not stored.
 
 **Why.** A local preview is useful. Claiming a successful upload would be false.
+
+---
+
+## D-26 — Catalogue fallback when the live schema is missing
+
+**Ambiguity.** D-18 falls back to seed only when Supabase keys are absent. A machine can have keys while `public.divisions` is still missing.
+
+**Decision.** If a catalogue or template query fails because the table is not in the schema cache, use the seed copy. Permission errors, empty results after migration, and other query failures still surface.
+
+**Why.** Visitors must still configure and price (D-11). Hiding a real database error after migrations exist would be worse than a temporary seed fallback.
+
+---
+
+## D-27 — Accounting due date
+
+**Ambiguity.** SPEC §9.5 requires a DueDate column and does not give payment terms.
+
+**Decision.** Export the invoice date as the due date.
+
+**Why.** Inventing net-30 terms would be a business rule the brief never stated.
+
+---
+
+## D-28 — Local proof preview
+
+**Ambiguity.** Proof approval needs a stored version. Phase 5 still has to be exercisable when schema is missing.
+
+**Decision.** `/proofs/preview` draws the local draft with the proof watermark and toggles. Approve stays disabled.
+
+**Why.** The review UI can be checked without pretending a proof was stored or approved.
 
 ---
 

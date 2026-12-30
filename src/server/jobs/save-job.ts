@@ -133,7 +133,9 @@ export async function updateQuoteJob(args: {
   if (!order || order.account_id !== args.accountId) {
     throw new JobWriteError(404, "NOT_FOUND", "Not found.");
   }
-  if (job.stage !== "quote" || order.status !== "draft") {
+  const artworkOnly =
+    order.status === "paid" && (job.stage === "artwork" || job.stage === "quote");
+  if (!(job.stage === "quote" && order.status === "draft") && !artworkOnly) {
     throw new JobWriteError(409, "JOB_LOCKED", "This job can no longer be edited.");
   }
 
@@ -152,17 +154,25 @@ export async function updateQuoteJob(args: {
 
   const { error: updateError } = await supabase
     .from("jobs")
-    .update({
-      config: priced.job,
-      quantity: priced.job.quantity,
-      price_snapshot: priced.price,
-      net_minor: priced.price.netMinor,
-      vat_minor: priced.price.vatMinor,
-      gross_minor: priced.price.grossMinor,
-      artwork_source: args.input.artworkSource,
-      working_design: design,
-      needs_staff_check: args.input.artworkSource === "upload",
-    })
+    .update(
+      artworkOnly
+        ? {
+            artwork_source: args.input.artworkSource,
+            working_design: design,
+            needs_staff_check: args.input.artworkSource === "upload",
+          }
+        : {
+            config: priced.job,
+            quantity: priced.job.quantity,
+            price_snapshot: priced.price,
+            net_minor: priced.price.netMinor,
+            vat_minor: priced.price.vatMinor,
+            gross_minor: priced.price.grossMinor,
+            artwork_source: args.input.artworkSource,
+            working_design: design,
+            needs_staff_check: args.input.artworkSource === "upload",
+          },
+    )
     .eq("id", args.jobId);
   if (updateError) {
     throw new JobWriteError(500, "SAVE_FAILED", "Could not save the job.");

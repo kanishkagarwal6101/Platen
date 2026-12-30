@@ -10,6 +10,7 @@ import {
 import type {
   CreatePaymentOrderInput,
   CreatePaymentOrderResult,
+  FetchedPayment,
   PaymentProvider,
   VerifyCheckoutInput,
 } from "@/server/payments/types";
@@ -76,6 +77,26 @@ export function createRazorpayProvider(): PaymentProvider {
         signature,
         config.webhookSecret,
       );
+    },
+
+    async fetchPayment(providerPaymentId: string): Promise<FetchedPayment> {
+      const config = requireConfig();
+      const client = new Razorpay({
+        key_id: config.keyId,
+        key_secret: config.keySecret,
+      });
+      const payment = await client.payments.fetch(providerPaymentId);
+      const amountMinor =
+        typeof payment.amount === "number"
+          ? payment.amount
+          : Number.parseInt(String(payment.amount), 10);
+      return {
+        providerPaymentId: String(payment.id),
+        providerOrderId: String(payment.order_id),
+        amountMinor,
+        currency: String(payment.currency),
+        status: String(payment.status),
+      };
     },
   };
 }
