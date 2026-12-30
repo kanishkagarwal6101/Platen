@@ -9,7 +9,9 @@ export default function DesignerLayout({ children }: { children: ReactNode }) {
           Digital Heroes
         </Link>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col">
+        {children}
+      </main>
     </div>
   );
 }

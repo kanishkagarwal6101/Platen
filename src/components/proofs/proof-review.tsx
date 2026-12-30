@@ -15,6 +15,8 @@ export type ProofReviewProps = {
   localPreview: boolean;
   productSlug?: string;
   designJson?: string;
+  contactSheetUrl?: string | null;
+  csvRowsJson?: string | null;
 };
 
 export function ProofReview(props: ProofReviewProps) {
@@ -28,6 +30,33 @@ export function ProofReview(props: ProofReviewProps) {
   const [busy, setBusy] = useState(false);
 
   const [localSrc, setLocalSrc] = useState(props.previewUrl);
+  const [rowQuery, setRowQuery] = useState("");
+  const csvRows = props.csvRowsJson
+    ? (JSON.parse(props.csvRowsJson) as { rowNo: number; values: Record<string, string> }[])
+    : [];
+  const visibleRows = csvRows.filter((row) => {
+    const needle = rowQuery.trim().toLowerCase();
+    if (!needle) {
+      return true;
+    }
+    if (String(row.rowNo) === needle) {
+      return true;
+    }
+    return Object.values(row.values).some((value) => value.toLowerCase().includes(needle));
+  });
+
+  async function showRow(rowNo: number) {
+    if (!props.proofId) {
+      return;
+    }
+    const response = await fetch(`/api/v1/proofs/${props.proofId}/row?rowNo=${rowNo}`);
+    if (!response.ok) {
+      setNotice("Could not render that CSV row.");
+      return;
+    }
+    const blob = await response.blob();
+    setLocalSrc(URL.createObjectURL(blob));
+  }
 
   useEffect(() => {
     if (props.localPreview) {
@@ -119,7 +148,11 @@ export function ProofReview(props: ProofReviewProps) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8"
+    >
       <div>
         <p className="text-sm uppercase tracking-[0.16em] text-muted">Proof</p>
         <h1 className="mt-1 text-3xl text-ink">
@@ -185,6 +218,44 @@ export function ProofReview(props: ProofReviewProps) {
         )}
       </div>
 
+      {props.contactSheetUrl ? (
+        <div className="border border-ink/15 bg-surface p-4">
+          <h2 className="text-sm text-muted">Contact sheet</h2>
+          {/* Contact sheet is a watermarked proof of first, last, and longest rows. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={props.contactSheetUrl}
+            alt="CSV contact sheet proof"
+            className="mt-3 w-full"
+          />
+        </div>
+      ) : null}
+
+      {csvRows.length > 0 ? (
+        <div className="border border-ink/15 bg-surface p-4">
+          <h2 className="text-sm text-muted">Search rows</h2>
+          <input
+            className="mt-2 h-11 w-full border border-ink/20 px-3 text-sm"
+            value={rowQuery}
+            onChange={(event) => setRowQuery(event.target.value)}
+            placeholder="Search by row number, name, or number"
+          />
+          <ul className="mt-3 grid max-h-48 gap-1 overflow-auto">
+            {visibleRows.slice(0, 50).map((row) => (
+              <li key={row.rowNo}>
+                <button
+                  type="button"
+                  className="h-11 w-full border border-ink/15 px-3 text-left text-sm"
+                  onClick={() => void showRow(row.rowNo)}
+                >
+                  Row {row.rowNo}: {Object.values(row.values).join(" · ")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {props.mirrorNote ? (
         <p className="text-sm text-muted">
           The production file for this stamp is mirrored. This proof stays readable.
@@ -192,7 +263,9 @@ export function ProofReview(props: ProofReviewProps) {
       ) : null}
 
       {approved ? (
-        <p className="border border-ok px-4 py-3 text-ok">Approved v{props.version}</p>
+        <p className="approval-stamp" role="status">
+          Approved v{props.version}
+        </p>
       ) : null}
 
       {notice ? <p className="text-sm text-ink">{notice}</p> : null}
@@ -223,9 +296,10 @@ export function ProofReview(props: ProofReviewProps) {
           >
             Approve proof
           </button>
-          <label className="text-sm text-muted">
+          <label className="text-sm text-muted" htmlFor="proof-changes">
             Request changes
             <textarea
+              id="proof-changes"
               className="mt-1 w-full border border-ink/20 p-2 text-ink"
               rows={3}
               value={comment}
@@ -245,6 +319,6 @@ export function ProofReview(props: ProofReviewProps) {
           </Link>
         </div>
       )}
-    </div>
+    </main>
   );
 }

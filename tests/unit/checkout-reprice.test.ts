@@ -16,7 +16,7 @@ describe("server re-price at checkout", () => {
       materialId: labels.materials[0]!.id,
       optionIds: [labels.options[0]!.id],
     });
-    expect(priced.price.grossMinor).toBe(610);
+    expect(priced.price.grossMinor).toBe(60960);
   });
 
   it("does not accept a client total on the checkout body", () => {

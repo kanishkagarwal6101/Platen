@@ -113,8 +113,8 @@ describe("Phase 1 migrations", () => {
 describe("Phase 1 seed", () => {
   const seed = readFileSync(path.join(ROOT, "supabase/seed.sql"), "utf8");
 
-  it("seeds GBP, 20% VAT, six divisions, and volume tiers", () => {
-    expect(seed).toContain("'currency', '\"GBP\"'");
+  it("seeds INR, 20% VAT, six divisions, and volume tiers", () => {
+    expect(seed).toContain("'currency', '\"INR\"'");
     expect(seed).toContain("'vat_rate_bp', '2000'");
     expect(seed).toContain("labels-stickers");
     expect(seed).toContain("race-event-numbers");

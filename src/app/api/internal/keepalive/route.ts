@@ -29,5 +29,13 @@ export async function GET(request: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true, phase: 1, database: "ok" });
+  let restarted = 0;
+  try {
+    const { restartExpiredPrintRuns } = await import("@/server/print/process-print-run");
+    restarted = await restartExpiredPrintRuns();
+  } catch {
+    restarted = 0;
+  }
+
+  return NextResponse.json({ ok: true, phase: 6, database: "ok", restartedRuns: restarted });
 }

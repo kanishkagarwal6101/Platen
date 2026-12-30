@@ -10,6 +10,8 @@ import { hashesMatch } from "@/server/proofs/hash";
 import { renderPrintFiles } from "@/server/rendering/print-engine";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
 import { adminNotifyAddress, queueEmail } from "@/server/email/notify";
+import { csvRowsFromSnapshot } from "@/server/print/snapshot-csv";
+import { kickPrintWorker } from "@/server/print/kick-worker";
 
 /**
  * Generate production files only from the approved proof snapshot.
@@ -61,8 +63,46 @@ export async function unlockJobFiles(jobId: string): Promise<void> {
     return;
   }
 
-  // CSV merge is Phase 6. Single-design jobs render now.
   if (snapshot.artworkSource !== "designer" || !snapshot.design) {
+    return;
+  }
+
+  const csvRows = csvRowsFromSnapshot(snapshot);
+  if (csvRows && csvRows.length > 0) {
+    await supabase.from("jobs").update({ files_status: "generating" }).eq("id", jobId);
+    const existing = await supabase
+      .from("print_runs")
+      .select("id, status")
+      .eq("job_id", jobId)
+      .eq("proof_id", current.id)
+      .in("status", ["queued", "running", "ready"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (existing.data?.status === "ready") {
+      await supabase.from("jobs").update({ files_status: "ready" }).eq("id", jobId);
+      return;
+    }
+    let runId = existing.data?.id;
+    if (!runId) {
+      const created = await supabase
+        .from("print_runs")
+        .insert({
+          job_id: jobId,
+          proof_id: current.id,
+          status: "queued",
+          rows_total: csvRows.length,
+          rows_done: 0,
+        })
+        .select("id")
+        .single();
+      if (created.error || !created.data) {
+        await supabase.from("jobs").update({ files_status: "failed" }).eq("id", jobId);
+        return;
+      }
+      runId = created.data.id;
+    }
+    kickPrintWorker(runId);
     return;
   }
 
@@ -179,6 +219,8 @@ export async function unlockJobFiles(jobId: string): Promise<void> {
         template: "print_run_failed",
         dedupeKey: `job:${jobId}:print-failed:${run.data.id}`,
         text: `Print run failed for job ${jobId}: ${message}`,
+        actionPath: `/admin/jobs/${jobId}`,
+        actionLabel: "Open the job",
         orderId: order.id,
         jobId,
       });

@@ -1,6 +1,10 @@
 export function ConfigMissing({ area }: { area: string }) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 px-4 py-10">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 px-4 py-10"
+    >
       <p className="text-sm uppercase tracking-[0.16em] text-muted">Setup</p>
       <h1 className="text-3xl text-ink">Supabase is not configured</h1>
       <p className="text-muted">

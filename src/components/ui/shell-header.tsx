@@ -11,9 +11,15 @@ export async function ShellHeader() {
         <Link href="/" className="font-heading text-lg tracking-tight text-ink">
           Digital Heroes
         </Link>
-        <nav className="flex flex-wrap items-center gap-4 text-sm text-muted">
+        <nav
+          aria-label="Primary"
+          className="flex flex-wrap items-center gap-4 text-sm text-muted"
+        >
           <Link href="/calculator" className="hover:text-ink">
             Calculator
+          </Link>
+          <Link href="/gallery" className="hover:text-ink">
+            Gallery
           </Link>
           <Link href="/phase0" className="hover:text-ink">
             Phase 0

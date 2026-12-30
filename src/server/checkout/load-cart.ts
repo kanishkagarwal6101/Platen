@@ -4,9 +4,19 @@ import { canPayForJob } from "@/core/pipeline/checkout-gate";
 import { latestProof } from "@/core/pipeline/unlock";
 import { hashesMatch } from "@/server/proofs/hash";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
+import { refreshDraftCartPrices } from "./refresh-draft-cart";
 
 export async function loadDraftCart(accountId: string) {
   const supabase = createServiceSupabase();
+  const { data: draft } = await supabase
+    .from("orders")
+    .select("id")
+    .eq("account_id", accountId)
+    .eq("status", "draft")
+    .maybeSingle();
+  if (draft?.id) {
+    await refreshDraftCartPrices(draft.id);
+  }
   const { data: order } = await supabase
     .from("orders")
     .select(

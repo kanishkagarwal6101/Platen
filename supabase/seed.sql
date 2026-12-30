@@ -1,5 +1,6 @@
 -- Phase 1 seed. SPEC §6.2. Sizes, prices, bleed and similar numbers live here,
--- never in application code. Currency and VAT are settings (D-8): GBP and 20%.
+-- never in application code. Currency and VAT are settings. After the Phase 0
+-- Razorpay refusal, currency is INR and every GBP rate/setup fee is × 100 (D-8).
 -- Re-running is safe: catalogue rows use fixed ids and ON CONFLICT DO NOTHING.
 
 -- ---------------------------------------------------------------------------
@@ -7,7 +8,7 @@
 -- ---------------------------------------------------------------------------
 
 insert into public.settings (key, value) values
-  ('currency', '"GBP"'::jsonb),
+  ('currency', '"INR"'::jsonb),
   ('vat_rate_bp', '2000'::jsonb),
   ('business', '{
     "name": "Digital Heroes",
@@ -67,8 +68,8 @@ insert into public.products (id, division_id, slug, name, config, config_version
     "quantity": { "min": 1, "max": 10000 },
     "print": { "bleedMm": 2, "safeMm": 2, "dpi": 300, "colourMode": "cmyk", "mirror": false, "cutLine": true, "keepouts": [] },
     "variableData": false,
-    "setupFee": 500,
-    "baseRate": 40000
+    "setupFee": 50000,
+    "baseRate": 4000000
   }'::jsonb,
   1, true
 ),
@@ -96,7 +97,7 @@ insert into public.products (id, division_id, slug, name, config, config_version
       ] },
     "variableData": true,
     "setupFee": 0,
-    "baseRate": 250000
+    "baseRate": 25000000
   }'::jsonb,
   1, true
 ),
@@ -124,7 +125,7 @@ insert into public.products (id, division_id, slug, name, config, config_version
       ] },
     "variableData": true,
     "setupFee": 0,
-    "baseRate": 280000
+    "baseRate": 28000000
   }'::jsonb,
   1, true
 ),
@@ -146,7 +147,7 @@ insert into public.products (id, division_id, slug, name, config, config_version
     "print": { "bleedMm": 0, "safeMm": 1, "dpi": 600, "colourMode": "mono", "mirror": true, "cutLine": false, "keepouts": [] },
     "variableData": false,
     "setupFee": 0,
-    "baseRate": 6000000
+    "baseRate": 600000000
   }'::jsonb,
   1, true
 ),
@@ -168,7 +169,7 @@ insert into public.products (id, division_id, slug, name, config, config_version
     "print": { "bleedMm": 0, "safeMm": 2, "dpi": 600, "colourMode": "mono", "mirror": false, "cutLine": false, "keepouts": [] },
     "variableData": true,
     "setupFee": 0,
-    "baseRate": 4000000
+    "baseRate": 400000000
   }'::jsonb,
   1, true
 ),
@@ -189,8 +190,8 @@ insert into public.products (id, division_id, slug, name, config, config_version
     "quantity": { "min": 1, "max": 10000 },
     "print": { "bleedMm": 0, "safeMm": 3, "dpi": 300, "colourMode": "mono", "mirror": false, "cutLine": true, "keepouts": [] },
     "variableData": false,
-    "setupFee": 1500,
-    "baseRate": 180000
+    "setupFee": 150000,
+    "baseRate": 18000000
   }'::jsonb,
   1, true
 )
@@ -202,18 +203,18 @@ on conflict (id) do nothing;
 -- ---------------------------------------------------------------------------
 
 insert into public.materials (id, product_id, name, rate_per_cm2, swatch, active) values
-  ('33333333-3333-4333-8333-000000000101', '22222222-2222-4222-8222-000000000001', 'White vinyl', 1600, '#F4F4F2', true),
-  ('33333333-3333-4333-8333-000000000102', '22222222-2222-4222-8222-000000000001', 'Clear vinyl', 1900, '#D9E2E4', true),
-  ('33333333-3333-4333-8333-000000000201', '22222222-2222-4222-8222-000000000002', 'Tyvek', 900, '#F7F7F4', true),
-  ('33333333-3333-4333-8333-000000000202', '22222222-2222-4222-8222-000000000002', 'Coated card', 1400, '#EFE8D8', true),
-  ('33333333-3333-4333-8333-000000000301', '22222222-2222-4222-8222-000000000003', 'Corrugated plastic', 1100, '#E8EEF0', true),
-  ('33333333-3333-4333-8333-000000000302', '22222222-2222-4222-8222-000000000003', 'Aluminium composite', 2400, '#C5CDD0', true),
-  ('33333333-3333-4333-8333-000000000401', '22222222-2222-4222-8222-000000000004', 'Rubber die', 100000, '#2A2A2A', true),
-  ('33333333-3333-4333-8333-000000000402', '22222222-2222-4222-8222-000000000004', 'Pre-inked pad', 120000, '#1A1A1A', true),
-  ('33333333-3333-4333-8333-000000000501', '22222222-2222-4222-8222-000000000005', 'Brushed gold laminate', 80000, '#C4A35A', true),
-  ('33333333-3333-4333-8333-000000000502', '22222222-2222-4222-8222-000000000005', 'Brushed silver laminate', 80000, '#B8BFC2', true),
-  ('33333333-3333-4333-8333-000000000601', '22222222-2222-4222-8222-000000000006', 'Birch plywood 3 mm', 2200, '#D7B48A', true),
-  ('33333333-3333-4333-8333-000000000602', '22222222-2222-4222-8222-000000000006', 'Cast acrylic 3 mm', 3100, '#E8F0F2', true)
+  ('33333333-3333-4333-8333-000000000101', '22222222-2222-4222-8222-000000000001', 'White vinyl', 160000, '#F4F4F2', true),
+  ('33333333-3333-4333-8333-000000000102', '22222222-2222-4222-8222-000000000001', 'Clear vinyl', 190000, '#D9E2E4', true),
+  ('33333333-3333-4333-8333-000000000201', '22222222-2222-4222-8222-000000000002', 'Tyvek', 90000, '#F7F7F4', true),
+  ('33333333-3333-4333-8333-000000000202', '22222222-2222-4222-8222-000000000002', 'Coated card', 140000, '#EFE8D8', true),
+  ('33333333-3333-4333-8333-000000000301', '22222222-2222-4222-8222-000000000003', 'Corrugated plastic', 110000, '#E8EEF0', true),
+  ('33333333-3333-4333-8333-000000000302', '22222222-2222-4222-8222-000000000003', 'Aluminium composite', 240000, '#C5CDD0', true),
+  ('33333333-3333-4333-8333-000000000401', '22222222-2222-4222-8222-000000000004', 'Rubber die', 10000000, '#2A2A2A', true),
+  ('33333333-3333-4333-8333-000000000402', '22222222-2222-4222-8222-000000000004', 'Pre-inked pad', 12000000, '#1A1A1A', true),
+  ('33333333-3333-4333-8333-000000000501', '22222222-2222-4222-8222-000000000005', 'Brushed gold laminate', 8000000, '#C4A35A', true),
+  ('33333333-3333-4333-8333-000000000502', '22222222-2222-4222-8222-000000000005', 'Brushed silver laminate', 8000000, '#B8BFC2', true),
+  ('33333333-3333-4333-8333-000000000601', '22222222-2222-4222-8222-000000000006', 'Birch plywood 3 mm', 220000, '#D7B48A', true),
+  ('33333333-3333-4333-8333-000000000602', '22222222-2222-4222-8222-000000000006', 'Cast acrylic 3 mm', 310000, '#E8F0F2', true)
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------------
@@ -222,17 +223,17 @@ on conflict (id) do nothing;
 
 insert into public.product_options (id, product_id, group_key, label, price_per_unit, is_default, active) values
   ('44444444-4444-4444-8444-000000000101', '22222222-2222-4222-8222-000000000001', 'finish', 'Matt', 0, true, true),
-  ('44444444-4444-4444-8444-000000000102', '22222222-2222-4222-8222-000000000001', 'finish', 'Gloss', 2000, false, true),
+  ('44444444-4444-4444-8444-000000000102', '22222222-2222-4222-8222-000000000001', 'finish', 'Gloss', 200000, false, true),
   ('44444444-4444-4444-8444-000000000201', '22222222-2222-4222-8222-000000000002', 'pins', 'No pins', 0, true, true),
-  ('44444444-4444-4444-8444-000000000202', '22222222-2222-4222-8222-000000000002', 'pins', 'Safety pins', 30000, false, true),
+  ('44444444-4444-4444-8444-000000000202', '22222222-2222-4222-8222-000000000002', 'pins', 'Safety pins', 3000000, false, true),
   ('44444444-4444-4444-8444-000000000301', '22222222-2222-4222-8222-000000000003', 'ties', 'No ties', 0, true, true),
-  ('44444444-4444-4444-8444-000000000302', '22222222-2222-4222-8222-000000000003', 'ties', 'Cable ties', 15000, false, true),
+  ('44444444-4444-4444-8444-000000000302', '22222222-2222-4222-8222-000000000003', 'ties', 'Cable ties', 1500000, false, true),
   ('44444444-4444-4444-8444-000000000401', '22222222-2222-4222-8222-000000000004', 'mount', 'Wood mount', 0, true, true),
-  ('44444444-4444-4444-8444-000000000402', '22222222-2222-4222-8222-000000000004', 'mount', 'Self-inking', 250000, false, true),
+  ('44444444-4444-4444-8444-000000000402', '22222222-2222-4222-8222-000000000004', 'mount', 'Self-inking', 25000000, false, true),
   ('44444444-4444-4444-8444-000000000501', '22222222-2222-4222-8222-000000000005', 'fixing', 'Self-adhesive', 0, true, true),
-  ('44444444-4444-4444-8444-000000000502', '22222222-2222-4222-8222-000000000005', 'fixing', 'Screw holes', 20000, false, true),
+  ('44444444-4444-4444-8444-000000000502', '22222222-2222-4222-8222-000000000005', 'fixing', 'Screw holes', 2000000, false, true),
   ('44444444-4444-4444-8444-000000000601', '22222222-2222-4222-8222-000000000006', 'finish', 'Cut only', 0, true, true),
-  ('44444444-4444-4444-8444-000000000602', '22222222-2222-4222-8222-000000000006', 'finish', 'Cut and engrave', 40000, false, true)
+  ('44444444-4444-4444-8444-000000000602', '22222222-2222-4222-8222-000000000006', 'finish', 'Cut and engrave', 4000000, false, true)
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------------
@@ -436,17 +437,22 @@ insert into public.templates (id, product_id, name, group_name, design, thumbnai
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------------
--- Gallery: engine samples, labelled as such (D-13). Image files land in Phase 8.
+-- Gallery: engine samples, labelled as such (D-13). PNGs live in public/gallery/.
 -- ---------------------------------------------------------------------------
 
 insert into public.gallery_items (id, division_id, title, image_path, specs, is_sample, sort_order) values
-  ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'Sample work: 50 mm vinyl label', 'gallery/labels-50.png', '{"sizeMm":"50 × 50","material":"White vinyl"}'::jsonb, true, 1),
-  ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000002', 'Sample work: A5 race number', 'gallery/race-a5.png', '{"sizeMm":"210 × 148","material":"Tyvek"}'::jsonb, true, 2),
-  ('77777777-7777-4777-8777-000000000003', '11111111-1111-4111-8111-000000000003', 'Sample work: MTB board', 'gallery/mtb-200.png', '{"sizeMm":"200 × 180","material":"Corrugated plastic"}'::jsonb, true, 3),
-  ('77777777-7777-4777-8777-000000000004', '11111111-1111-4111-8111-000000000004', 'Sample work: address stamp', 'gallery/stamp-60.png', '{"sizeMm":"60 × 40","material":"Rubber die"}'::jsonb, true, 4),
-  ('77777777-7777-4777-8777-000000000005', '11111111-1111-4111-8111-000000000005', 'Sample work: trophy plate', 'gallery/trophy-80.png', '{"sizeMm":"80 × 40","material":"Brushed gold laminate"}'::jsonb, true, 5),
-  ('77777777-7777-4777-8777-000000000006', '11111111-1111-4111-8111-000000000006', 'Sample work: laser plaque', 'gallery/laser-150.png', '{"sizeMm":"150 × 100","material":"Birch plywood 3 mm"}'::jsonb, true, 6)
-on conflict (id) do nothing;
+  ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'Sample work: 50 mm vinyl label', 'gallery/labels-50.png', '{"sizeMm":"50 × 50","material":"White vinyl","widthMm":50,"heightMm":50,"shape":"ellipse","productSlug":"labels-stickers","materialId":"33333333-3333-4333-8333-000000000101","quantity":1}'::jsonb, true, 1),
+  ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000002', 'Sample work: A5 race number', 'gallery/race-a5.png', '{"sizeMm":"210 × 148","material":"Tyvek","widthMm":210,"heightMm":148,"shape":"rect","productSlug":"race-event-numbers","materialId":"33333333-3333-4333-8333-000000000201","quantity":1}'::jsonb, true, 2),
+  ('77777777-7777-4777-8777-000000000003', '11111111-1111-4111-8111-000000000003', 'Sample work: MTB board', 'gallery/mtb-200.png', '{"sizeMm":"200 × 180","material":"Corrugated plastic","widthMm":200,"heightMm":180,"shape":"rounded","productSlug":"mtb-boards","materialId":"33333333-3333-4333-8333-000000000301","quantity":1}'::jsonb, true, 3),
+  ('77777777-7777-4777-8777-000000000004', '11111111-1111-4111-8111-000000000004', 'Sample work: address stamp', 'gallery/stamp-60.png', '{"sizeMm":"60 × 40","material":"Rubber die","widthMm":60,"heightMm":40,"shape":"rect","productSlug":"stamps","materialId":"33333333-3333-4333-8333-000000000401","quantity":1}'::jsonb, true, 4),
+  ('77777777-7777-4777-8777-000000000005', '11111111-1111-4111-8111-000000000005', 'Sample work: trophy plate', 'gallery/trophy-80.png', '{"sizeMm":"80 × 40","material":"Brushed gold laminate","widthMm":80,"heightMm":40,"shape":"rect","productSlug":"trophies","materialId":"33333333-3333-4333-8333-000000000501","quantity":1}'::jsonb, true, 5),
+  ('77777777-7777-4777-8777-000000000006', '11111111-1111-4111-8111-000000000006', 'Sample work: laser plaque', 'gallery/laser-150.png', '{"sizeMm":"150 × 100","material":"Birch plywood 3 mm","widthMm":150,"heightMm":100,"shape":"rect","productSlug":"laser-cut-work","materialId":"33333333-3333-4333-8333-000000000601","quantity":1}'::jsonb, true, 6)
+on conflict (id) do update set
+  title = excluded.title,
+  image_path = excluded.image_path,
+  specs = excluded.specs,
+  is_sample = excluded.is_sample,
+  sort_order = excluded.sort_order;
 
 -- Promote an admin after they sign up (do not store passwords in this repo):
 --   update public.profiles set role = 'admin' where id = '<auth user uuid>';

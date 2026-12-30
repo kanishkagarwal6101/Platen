@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "phase0:spike": "tsx --require ./scripts/stub-server-only.cjs scripts/phase0-spike.ts",
-    "phase3:print": "tsx --require ./scripts/stub-server-only.cjs scripts/phase3-print.ts"
+    "phase3:print": "tsx --require ./scripts/stub-server-only.cjs scripts/phase3-print.ts",
+    "phase8:gallery": "tsx --require ./scripts/stub-server-only.cjs scripts/phase8-gallery.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

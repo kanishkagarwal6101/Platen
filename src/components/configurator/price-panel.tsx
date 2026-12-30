@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatMinor, formatUnitMinor } from "@/core/money";
 import type { ConfiguredPrice } from "@/core/pricing/configure";
+import { RollingPrice } from "./rolling-price";
 
 export function PricePanel({
   priced,
@@ -38,10 +39,10 @@ export function PricePanel({
     <section className="border border-ink/15 bg-surface p-4">
       <h2 className="text-lg text-ink">Price</h2>
       <p
-        className="mt-2 font-heading text-4xl text-ink transition-opacity duration-200"
+        className="mt-2 font-heading text-4xl text-ink"
         aria-live="polite"
       >
-        {formatMinor(result.grossMinor, currency)}
+        <RollingPrice amountMinor={result.grossMinor} currency={currency} />
       </p>
       <p className="mt-1 text-sm text-muted">
         Including VAT · {formatUnitMinor(result.grossMinor, quantity, currency)}{" "}

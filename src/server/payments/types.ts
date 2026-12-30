@@ -31,4 +31,5 @@ export type PaymentProvider = {
   verifyCheckoutSignature(input: VerifyCheckoutInput): boolean;
   verifyWebhookSignature(rawBody: string, signature: string): boolean;
   fetchPayment(providerPaymentId: string): Promise<FetchedPayment>;
+  fetchOrderPaid(providerOrderId: string): Promise<boolean>;
 };

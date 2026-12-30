@@ -21,7 +21,7 @@ Copied and adapted from `SPEC.md` §2.
 | D-5 | Contents says "eight outcomes"; §2 lists seven | Build the seven. Treat the print-file engine's CSV merge (§7) as the eighth | It is a required feature with no line of its own in §2 |
 | D-6 | "MTB boards" is not defined | Mountain-bike race number boards that fix to handlebars with cable ties | Sits naturally beside race numbers and uses the same CSV merge |
 | D-7 | "Stamps" is not defined | Rubber stamps: one colour, with a mirrored production file | A print house makes rubber stamps, and a stamp die must be mirrored |
-| D-8 | Currency and VAT rate not given | GBP and 20% VAT, both held in settings | "VAT" and "Xero" suggest a UK-style business. See `SPEC.md` §9.4 for the INR fallback |
+| D-8 | Currency and VAT rate not given | INR and 20% VAT, both held in settings. Started as GBP; Razorpay refused the GBP test because the merchant accepts domestic Indian cards only | `SPEC.md` §9.4: refused GBP → INR and every rate/setup fee × 100 |
 | D-9 | "Stripe or an equivalent" | Razorpay in test mode, behind a `PaymentProvider` interface | Stripe is invite-only for new accounts in India |
 | D-10 | Delivery charges not mentioned | Delivery is included in the price; `delivery_minor` exists on orders and is 0 | "No surprises" at checkout |
 | D-11 | §3 lets a visitor "initiate signup / first order" | Visitors can configure, price and design. Saving, uploading or paying needs an account, and the draft survives signup | Lowest friction without anonymous orders |
@@ -42,6 +42,20 @@ Copied and adapted from `SPEC.md` §2.
 | D-26 | Catalogue when Supabase keys exist but migrations have not been applied | If PostgREST reports a missing table (`PGRST205` / `42P01`), catalogue and templates fall back to the seed copy. Other query errors still fail | A connected project without schema should not blank the storefront. After migrations exist, the database remains the source of truth |
 | D-27 | Accounting CSV due date is not specified | Due date equals the invoice date | The brief does not give payment terms. Matching dates keeps the export honest |
 | D-28 | Proof review without a saved job | `/proofs/preview` renders a watermarked PNG from the local draft. It does not create a version or record an approval | Reviewers can exercise the proof UI before Supabase schema is applied |
+| D-29 | Copies per row is named in SPEC §8.4 and not given a default | Default copies per row is 1. Quantity = included rows × copies per row, and a CSV job still cannot exceed 500 items | One printed piece per row is the usual race-number case. The 500 cap matches §6.2 |
+| D-30 | CSV merge without a migrated schema | `/csv/preview` and the designer CSV panel parse, map, validate, and draw a contact sheet from the local draft. Nothing is stored | Reviewers can exercise merge before tables exist. Stored jobs still fail clearly with `SCHEMA_MISSING` |
+| D-31 | Main `J1-PRINT.png` for a multi-row CSV job | The main PNG is the first included row. Per-row PNGs remain the production rasters | A 500-page PNG is not a useful single file. The main PDF holds every row as a page |
+| D-32 | Settings read when the service role is denied | If `settings` is missing or the service role gets `42501`, use the seed currency and VAT | An incomplete grant must not blank configure, design, or CSV preview. After grants exist, `settings` remains the source of truth |
+| D-33 | Dashboard reads when the service role is denied | Admin and customer dashboards surface `42501` as a grant failure. They do not fall back to an empty queue or empty order list | Hiding a permission error as “no jobs” would look like success |
+| D-34 | Reorder when the saved design has no approved source proof | Create a new quote job with the artwork loaded. The customer still has to proof and approve. Carry-over applies only when the source proof is approved and the hash matches | D-12 carries approval only when the artwork hash is identical to an approved snapshot |
+| D-35 | Quantity change on a carried-over unpaid reorder | Re-price the job, issue a new proof version with the same artwork and updated config, and record `carried_over` again | SPEC §10 allows quantity changes. The snapshot includes config, so the hash is recomputed while the approval still describes the same artwork |
+| D-36 | Completed jobs and the active queue | Moving a job to `completed` through `advanceJob()` also sets `archived_at`. The archive lists `stage = completed` | SPEC §9.1: `archived_at` hides jobs from the active queue; completed jobs stay searchable |
+| D-37 | Catalogue reads outside a browser session | Public catalogue queries use the publishable key with no cookie session | Visitors may configure and design (D-11). RLS already allows anon to read active catalogue rows. A cookie client would fail in tests that call route handlers directly |
+| D-38 | Gallery images before `public-media` is populated | Engine PNGs are committed under `public/gallery/` and served from those paths. Database `image_path` values map onto the same files | The gallery must work on a machine with no Storage objects. The files are still produced by `layoutDesign()` |
+| D-39 | SPEC stack lists React Email; Phase 8 needs HTML mail | Transactional mail uses HTML string templates plus a text part. SMTP failures stay non-fatal | §12 requires the eight triggers, HTML is enough for a readable message, and send stays independent of a React renderer |
+| D-40 | Gallery reads when schema or rows are missing | Fall back to the local seed gallery, the same way the catalogue falls back (D-18, D-26) | Visitors must still see sample work. After migrations and seed, the database remains the source of truth |
+| D-41 | Draft carts keep the currency stored when the job was saved | Opening the cart re-prices draft jobs from current catalogue rates and writes the shop currency onto the draft order | After the INR switch, a cart must not keep showing GBP amounts |
+| D-42 | Checkout lock after a failed Razorpay attempt | If the lock is still active, ask Razorpay whether the order was paid. If it was not, unlock and allow another attempt. Closing or failing Checkout also unlocks | Localhost often never receives the failure webhook, so the 15-minute lock would otherwise block a retry |
 
 ---
 
@@ -123,11 +137,11 @@ Copied and adapted from `SPEC.md` §2.
 
 **Ambiguity.** PRD §5 requires VAT-inclusive totals and a Xero-ready export. It does not name a currency or a VAT rate.
 
-**Decision.** Default to GBP and 20% VAT. Both values live in `settings`, not in code. Money is stored as integer minor units.
+**Decision.** Start with GBP and 20% VAT. After the Phase 0 Razorpay test, keep 20% VAT and switch currency to INR. Both values live in `settings`, not in code. Money is stored as integer minor units (paise).
 
-**Why.** "VAT" and "Xero" suggest a UK-style business. Holding the values in settings lets Phase 0 switch currency without a formula change.
+**Why.** "VAT" and "Xero" suggested a UK-style start. Holding the values in settings let Phase 0 switch currency without a formula change.
 
-**Open until Phase 0.** Whether Razorpay test mode will accept a GBP payment is not settled yet. See [Remaining open items](#remaining-open-items).
+**Phase 0 result.** On 30 December 2026 a local Razorpay test order in GBP (`£4.48`) was refused: `International Card Not Allowed` / the business accepts domestic (Indian) card payments only. Currency is now INR. Every seed rate and setup fee was multiplied by 100. The pricing formula did not change.
 
 ---
 
@@ -144,7 +158,7 @@ Copied and adapted from `SPEC.md` §2.
 - Razorpay supports test mode, hosted checkout, signed payment verification, and webhooks, which is what `SPEC.md` §9.3 needs.
 - The `PaymentProvider` interface keeps a later Stripe (or other) adapter possible without rewriting checkout.
 
-**Open until Phase 0.** Razorpay needs international payments enabled for non-INR charges. A GBP test payment on day one decides whether D-8 stays on GBP. See `SPEC.md` §9.4.
+**Phase 0 result.** International payments were not available on this Razorpay merchant. The GBP test was refused, so D-8 switched to INR. See `SPEC.md` §9.4.
 
 ---
 
@@ -338,18 +352,131 @@ Copied and adapted from `SPEC.md` §2.
 
 ---
 
+## D-29 — Copies per row
+
+**Ambiguity.** SPEC §8.4 sets quantity to included rows × copies per row and does not give a default or a separate product maximum.
+
+**Decision.** Copies per row defaults to 1. A CSV job still cannot exceed 500 items.
+
+**Why.** One piece per row is the usual list. §6.2 already caps quantity at 500 when a CSV is attached.
+
+---
+
+## D-30 — Local CSV preview
+
+**Ambiguity.** Phase 6 must be exercisable when schema is missing.
+
+**Decision.** `/csv/preview` and the designer CSV panel parse and validate locally. They do not store a CSV or create print files.
+
+**Why.** Same reason as D-28: the merge path can be checked without pretending Storage or `jobs` exist.
+
+---
+
+## D-31 — Main PNG for CSV jobs
+
+**Ambiguity.** SPEC §8.3 shows `J1-PRINT.png` beside per-row files. A 500-row job has no single raster of every piece.
+
+**Decision.** The main PNG is the first included row. Per-row PNGs are the production rasters. The main PDF contains every row as a page, split if it would exceed 50 MB.
+
+**Why.** Staff still get a named main file, and the per-row files remain the print source for variable data.
+
+---
+
+## D-32 — Settings fallback when the service role is denied
+
+**Ambiguity.** D-18 reads VAT from `settings` with the service role. A connected project can deny that read with `42501` before grants are in place.
+
+**Decision.** Treat a missing `settings` table or `42501` as a cue to use the seed currency and VAT. Other settings query errors still surface.
+
+**Why.** Visitors must still configure, design, and preview CSV merge. Once grants exist, the database remains the source of truth.
+
+---
+
+## D-33 — Dashboard reads when the service role is denied
+
+**Ambiguity.** D-32 lets catalogue settings fall back when the service role gets `42501`. Dashboards cannot invent orders, jobs, or users.
+
+**Decision.** If a dashboard query returns `42501`, show that grant failure. Do not render an empty state.
+
+**Why.** An empty queue would hide a live access problem.
+
+---
+
+## D-34 — Reorder from a saved design without an approved source proof
+
+**Ambiguity.** SPEC §10 puts Reorder on saved designs as well as past jobs. D-12 carries approval only from an approved snapshot.
+
+**Decision.** If the saved design has an approved source proof whose hash matches, reorder follows D-12. Otherwise the platform creates a quote job with the artwork loaded and the customer proofs it.
+
+**Why.** The approval gate is never skipped.
+
+---
+
+## D-35 — Quantity change after a carried-over reorder
+
+**Ambiguity.** SPEC §10 allows changing quantity on reorder. The proof snapshot includes config, so a quantity change changes the snapshot hash.
+
+**Decision.** Re-price the unpaid quote, insert a new proof version with the same artwork and the new config, mark the previous version superseded, and record `carried_over`.
+
+**Why.** Print still comes from an approved snapshot whose hash matches. Artwork did not change, so a fresh customer approval is not required.
+
+---
+
+## D-36 — When a completed job leaves the active queue
+
+**Ambiguity.** SPEC §9.1 says `archived_at` hides jobs from the active queue. It does not say who sets that timestamp.
+
+**Decision.** `advanceJob()` sets `archived_at` when the target stage is `completed`. The archive lists completed jobs.
+
+**Why.** Staff should not keep finished work on the live board. Files stay downloadable from the job page.
+
+---
+
+## D-37 — Catalogue reads without a cookie session
+
+**Ambiguity.** Catalogue loaders previously used the cookie-backed user client. Route tests call handlers without a Next.js request store, and visitors have no session.
+
+**Decision.** Public catalogue queries use the publishable key and no cookie session.
+
+**Why.** RLS already lets anon read active catalogue rows. Configure, price, and design validation stay available to visitors (D-11).
+
+---
+
+## D-38 — Gallery images without Storage objects
+
+**Ambiguity.** `gallery_items.image_path` points at `public-media`. A reviewer machine may have no uploaded objects.
+
+**Decision.** Commit the engine-made PNGs under `public/gallery/` and map `gallery/…` paths onto those files.
+
+**Why.** The public gallery still shows sample work (D-13) without pretending Storage has been filled.
+
+---
+
+## D-39 — HTML email without React Email
+
+**Ambiguity.** SPEC §3 lists React Email templates. SPEC §12 lists eight triggers and requires HTML-capable mail that never fails the triggering action.
+
+**Decision.** Render HTML and text from string templates in `src/server/email/templates.ts`. Keep nodemailer. Do not fail payment, proof, or pipeline work when SMTP fails.
+
+**Why.** The eight triggers need a readable HTML message and a text fallback. A React Email renderer is not required for that contract.
+
+---
+
+## D-40 — Gallery fallback when schema is missing
+
+**Ambiguity.** Gallery rows live in Postgres. Phase 8 still has to show a public gallery when keys or migrations are absent.
+
+**Decision.** Use the local seed gallery when Supabase is missing, the table is missing, or stored specs cannot open the configurator.
+
+**Why.** Same reason as D-18 and D-26: visitors can browse before a project is fully applied.
+
+---
+
 ## Remaining open items
 
 ### GBP versus INR — settled in Phase 0
 
-D-8 chooses GBP and 20% VAT as the starting point. That choice is **not final** until Phase 0 (`SPEC.md` §9.4 and §17).
-
-On the live URL, create one GBP Razorpay test order and pay it with a test card:
-
-- **If it works:** keep GBP. Record the result here.
-- **If it is refused:** set currency to INR and load the INR price seed (every rate and setup fee × 100). The pricing formula does not change. Record the refusal and the switch here.
-
-Never show one currency and charge another. Until that test runs, README and seed data should treat GBP as the intended default and INR as the documented fallback.
+D-8 started as GBP and 20% VAT. On 30 December 2026 the Razorpay test payment in GBP was refused because the merchant account accepts domestic Indian cards only (`International Card Not Allowed`). Per `SPEC.md` §9.4 the shop currency is now INR, every rate and setup fee was multiplied by 100, and the pricing formula did not change. VAT stays 20%. Never show one currency and charge another.
 
 ### Razorpay chosen over Stripe
 

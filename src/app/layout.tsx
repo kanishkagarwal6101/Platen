@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import localFont from "next/font/local";
+import { SkipLink } from "@/components/ui/skip-link";
 import "./globals.css";
 
 const jost = localFont({
@@ -58,7 +59,10 @@ export default function RootLayout({
       lang="en"
       className={`${jost.variable} ${ibmPlexSans.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-base text-ink">{children}</body>
+      <body className="min-h-full flex flex-col bg-base text-ink">
+        <SkipLink />
+        {children}
+      </body>
     </html>
   );
 }

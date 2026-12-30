@@ -8,11 +8,7 @@ import { PipelineError } from "@/server/pipeline/errors";
 import { issueInvoice } from "@/server/invoices/issue-invoice";
 import { unlockJobFiles } from "@/server/print/unlock-files";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
-import {
-  adminNotifyAddress,
-  queueEmail,
-  signInLink,
-} from "@/server/email/notify";
+import { adminNotifyAddress, queueEmail } from "@/server/email/notify";
 
 export type MarkPaidInput = {
   providerOrderId: string;
@@ -134,7 +130,9 @@ export async function markOrderPaid(input: MarkPaidInput): Promise<{
       to: email,
       template: "order_paid",
       dedupeKey: `order:${order.id}:paid`,
-      text: `Order ${order.order_number} is paid. Invoice ${invoice.invoiceNumber}: ${signInLink(`/orders/${order.id}`)}`,
+      text: `Order ${order.order_number} is paid. Invoice ${invoice.invoiceNumber}.`,
+      actionPath: `/orders/${order.id}`,
+      actionLabel: "View the order and invoice",
       orderId: order.id,
     });
   }
@@ -145,6 +143,8 @@ export async function markOrderPaid(input: MarkPaidInput): Promise<{
       template: "new_order",
       dedupeKey: `order:${order.id}:admin-new`,
       text: `New paid order ${order.order_number}.`,
+      actionPath: `/admin`,
+      actionLabel: "Open the queue",
       orderId: order.id,
     });
   }

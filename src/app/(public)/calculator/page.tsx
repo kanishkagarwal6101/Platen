@@ -16,7 +16,11 @@ export default async function CalculatorPage() {
   }));
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8"
+    >
       <header>
         <p className="text-sm uppercase tracking-[0.16em] text-muted">
           Calculator

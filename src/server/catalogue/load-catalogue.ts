@@ -4,7 +4,7 @@ import { z } from "zod";
 import { parseProductConfig } from "@/core/catalogue/product-config";
 import { getSupabasePublicConfig, getSupabaseSecretKey } from "@/server/env";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
-import { createUserSupabase } from "@/server/supabase/user-client";
+import { createPublicSupabase } from "@/server/supabase/public-client";
 import { localCatalogueSnapshot } from "./local-catalogue";
 import { isMissingSchemaError } from "./schema-missing";
 import type {
@@ -14,7 +14,7 @@ import type {
   ShopSettings,
 } from "./types";
 
-const SEED_SETTINGS: ShopSettings = { currency: "GBP", vatRateBp: 2000 };
+const SEED_SETTINGS: ShopSettings = { currency: "INR", vatRateBp: 2000 };
 
 const divisionRowSchema = z.object({
   id: z.string().uuid(),
@@ -66,7 +66,9 @@ export async function loadCatalogue(): Promise<CatalogueSnapshot> {
     return localCatalogueSnapshot();
   }
 
-  const supabase = await createUserSupabase();
+  // Public catalogue reads must work in route handlers and in tests that call
+  // those handlers without a Next.js cookie store.
+  const supabase = createPublicSupabase();
   const [divisions, products, materials, options, tiers, settings] =
     await Promise.all([
       supabase
@@ -182,7 +184,8 @@ async function loadShopSettings(): Promise<ShopSettings> {
     .from("settings")
     .select("key, value")
     .in("key", ["currency", "vat_rate_bp"]);
-  if (error && isMissingSchemaError(error)) {
+  if (error && (isMissingSchemaError(error) || error.code === "42501")) {
+    // Incomplete grants or missing settings must not blank the shop (D-18, D-32).
     return SEED_SETTINGS;
   }
   if (error || !data) {

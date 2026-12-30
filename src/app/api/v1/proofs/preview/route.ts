@@ -14,6 +14,7 @@ const bodySchema = z.object({
   trim: z.boolean().optional(),
   bleed: z.boolean().optional(),
   safe: z.boolean().optional(),
+  fields: z.record(z.string(), z.string()).optional(),
 });
 
 /** Local watermarked preview. Does not create a proof version or approve anything. */
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
       trim: parsed.data.trim,
       bleed: parsed.data.bleed,
       safe: parsed.data.safe,
+      fields: parsed.data.fields,
     });
     return new NextResponse(Buffer.from(png.pngBytes), {
       headers: {

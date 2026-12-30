@@ -6,7 +6,7 @@ Customers configure, design, proof, pay, track, and reorder online. Staff run ev
 
 This repository is the Digital Heroes selection assignment (PRD Level 2, v1.0, March 2026). Build rules live in [`SPEC.md`](./SPEC.md). Ambiguity resolutions live in [`DECISIONS.md`](./DECISIONS.md). The data model lives in [`docs/SCHEMA.md`](./docs/SCHEMA.md).
 
-**Status:** Phase 0 local proofs, Phase 1 foundations, Phase 2 catalogue/pricing, Phase 3 layout/print engine, Phase 4 designer/uploads, and Phase 5 proofs/checkout/pipeline are in the repo. The hub, calculator, configurator, visitor designer, and local proof preview run without a migrated schema by using the seed catalogue. Saving jobs, approving stored proofs, and paying need a connected Supabase project with migrations applied. Razorpay keys are required to start checkout; missing keys return 503 and never mark an order paid. See [`docs/PHASE0.md`](./docs/PHASE0.md), [`docs/PHASE1.md`](./docs/PHASE1.md), [`docs/PHASE2.md`](./docs/PHASE2.md), [`docs/PHASE3.md`](./docs/PHASE3.md), [`docs/PHASE4.md`](./docs/PHASE4.md), and [`docs/PHASE5.md`](./docs/PHASE5.md).
+**Status:** Phases 0–8 are in the repo: local proofs, foundations, catalogue/pricing, layout/print engine, designer/uploads, proofs/checkout/pipeline, CSV merge/worker, dashboards, and polish (gallery, motion, HTML email, accessibility, docs). The hub, calculator, configurator, gallery, visitor designer, local proof preview, and local CSV merge run without a migrated schema by using the seed catalogue. Saving jobs, attaching a stored CSV, approving stored proofs, paying, running the print worker, and using the dashboards need a connected Supabase project with migrations applied. If the service role lacks table GRANTs, dashboards show Postgres `42501` rather than an empty list. Razorpay keys are required to start checkout; missing keys return 503 and never mark an order paid. See [`docs/PHASE0.md`](./docs/PHASE0.md) through [`docs/PHASE8.md`](./docs/PHASE8.md).
 
 ---
 
@@ -87,7 +87,7 @@ docs/SCHEMA.md
    npm run dev
    ```
 
-   Open [http://localhost:3000](http://localhost:3000), [http://localhost:3000/calculator](http://localhost:3000/calculator), [http://localhost:3000/design/draft?product=race-event-numbers](http://localhost:3000/design/draft?product=race-event-numbers), [http://localhost:3000/proofs/preview](http://localhost:3000/proofs/preview), and [http://localhost:3000/phase0](http://localhost:3000/phase0). The catalogue, instant price, visitor designer, and local proof preview work without a migrated schema. Phase 0 print and PDF-preview checks also run without credentials. Payment and email routes return 503 until keys are set. Saving a job, storing an upload, or paying needs Supabase with migrations applied.
+   Open [http://localhost:3000](http://localhost:3000), [http://localhost:3000/calculator](http://localhost:3000/calculator), [http://localhost:3000/gallery](http://localhost:3000/gallery), [http://localhost:3000/design/draft?product=race-event-numbers](http://localhost:3000/design/draft?product=race-event-numbers), [http://localhost:3000/proofs/preview](http://localhost:3000/proofs/preview), [http://localhost:3000/csv/preview?product=race-event-numbers](http://localhost:3000/csv/preview?product=race-event-numbers), and [http://localhost:3000/phase0](http://localhost:3000/phase0). The catalogue, instant price, gallery, visitor designer, local proof preview, and local CSV merge work without a migrated schema. Phase 0 print and PDF-preview checks also run without credentials. Payment and email routes return 503 until keys are set. Saving a job, storing an upload, attaching a stored CSV, or paying needs Supabase with migrations applied.
 
 4. Run the checks:
 
@@ -98,7 +98,7 @@ docs/SCHEMA.md
    npm run build
    ```
 
-   `npm test` runs Vitest. Playwright is in the planned stack; e2e tests are not wired yet.
+   `npm test` runs Vitest. Playwright is listed in the spec stack and is not wired in this repo.
 
    Optional Phase 0 spike (writes PDF, PNG, preview, and a report under `artifacts/phase0/`):
 
@@ -112,7 +112,16 @@ docs/SCHEMA.md
    npm run phase3:print
    ```
 
-Apply `supabase/migrations/` in filename order, then `supabase/seed.sql`, once a Supabase project exists. Until those keys are in `.env.local`, the storefront uses the same seed catalogue locally.
+Apply migrations in this order, then `supabase/seed.sql`, once a Supabase project exists:
+
+1. `supabase/migrations/20261230120000_phase1_schema.sql`
+2. `supabase/migrations/20261230120100_phase1_rls_storage.sql`
+3. `supabase/migrations/20261230140000_phase5_checkout_lock.sql`
+4. `supabase/migrations/20261230160000_phase7_grants_reports.sql`
+5. `supabase/migrations/20261230180000_phase8_gallery_specs.sql`
+6. `supabase/migrations/20261230190000_inr_fallback.sql`
+
+Until those keys are in `.env.local`, the storefront uses the same seed catalogue and gallery locally.
 
 Required environment variable **names** (values stay out of git). Comments live in `.env.example`:
 
@@ -138,12 +147,12 @@ CRON_SECRET=
 
 ## Test logins
 
-Create submission-only customer and admin accounts at handover time. Put the emails and passwords in the submission email, not in this repository.
+Create submission-only customer and admin accounts at handover time. Put the emails and passwords in the submission email, not in this repository. This README lists placeholders only.
 
 | Role | Email | Password | What the account should contain |
 |---|---|---|---|
-| Customer | *(set at submission; not stored here)* | *(set at submission; not stored here)* | Orders in several stages, an active proof, a saved design, and an invoice |
-| Admin | *(set at submission; not stored here)* | *(set at submission; not stored here)* | A populated queue, a ready 50-row CSV job, and report data |
+| Customer | `customer@example.test` *(replace at submission; not a live login)* | *(set at submission; not stored here)* | Orders in several stages, an active proof, a saved design, and an invoice |
+| Admin | `admin@example.test` *(replace at submission; not a live login)* | *(set at submission; not stored here)* | A populated queue, a ready 50-row CSV job, and report data |
 
 Do not reuse personal passwords. Do not invent credentials in git.
 
@@ -170,11 +179,11 @@ Local proofs are in place. The spec still requires these four checks on the **li
 | New Supabase project | Not done. Session refresh stays off until the URL and publishable key are set |
 | Deployed route that outputs a PDF and a PNG | Local only; live URL pending |
 | Rendered PDF upload preview on the live URL | Local only; live URL pending |
-| One Razorpay GBP test payment | Blocked until `NEXT_PUBLIC_RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` exist — this settles D-8 (GBP vs INR) |
+| One Razorpay GBP test payment | Refused on 30 December 2026: merchant accepts domestic Indian cards only. Shop switched to INR (D-8, `SPEC.md` §9.4) |
 | One email to an outside address | Blocked until `SMTP_*` and `EMAIL_FROM` exist |
 | Custom SMTP and Confirm email off in Supabase | Owner setup, not local code |
 
-If the GBP test payment is refused, switch currency to INR, load the INR price seed (rates and setup fees × 100), and record the reason in `DECISIONS.md`. Never show one currency and charge another.
+The GBP test payment was refused. Currency is INR, rates and setup fees are × 100, and the reason is in `DECISIONS.md`. Apply `supabase/migrations/20261230190000_inr_fallback.sql` on an existing GBP database. Never show one currency and charge another.
 
 ## Phase 1 status
 
@@ -196,7 +205,19 @@ The Konva designer, templates, print-area constraints, local draft autosave, upl
 
 Proof versions, the approval gate, `advanceJob()`, checkout, webhook handling, TEST MODE invoices, and the accounting CSV are in place. Open `/proofs/preview` after designing, or `/cart` and `/checkout` when signed in. Apply `supabase/migrations/` including `20261230140000_phase5_checkout_lock.sql` before stored proofs and payments. Details are in [`docs/PHASE5.md`](./docs/PHASE5.md).
 
-Later phases (CSV merge through polish) have not started. Each phase ends with passing tests. Do not start a phase while the previous one is failing.
+## Phase 6 status
+
+CSV parse, column mapping, row validation, contact-sheet proof, the 25-row print worker, and admin ZIP download are in place. Open `/design/draft?product=race-event-numbers`, use the CSV panel, or `/csv/preview?product=race-event-numbers` after designing. Stored CSV jobs and the worker need Supabase with migrations applied. Details are in [`docs/PHASE6.md`](./docs/PHASE6.md).
+
+## Phase 7 status
+
+Customer and admin dashboards, reorder, reports, and accounting export are in place. Apply `supabase/migrations/20261230160000_phase7_grants_reports.sql` so the service role can read dashboard tables. Details are in [`docs/PHASE7.md`](./docs/PHASE7.md).
+
+## Phase 8 status
+
+The public gallery, sample-work labels, motion, HTML email templates, skip link, and docs updates are in place. Open `/gallery`. Gallery PNGs are engine samples under `public/gallery/`. Apply `supabase/migrations/20261230180000_phase8_gallery_specs.sql` after the Phase 7 grants migration. Details are in [`docs/PHASE8.md`](./docs/PHASE8.md).
+
+Each phase ends with passing tests. Do not start a phase while the previous one is failing.
 
 ---
 
@@ -204,7 +225,7 @@ Later phases (CSV merge through polish) have not started. Each phase ends with p
 
 Use a **new** Vercel account and a **new** Supabase project. Do not reuse a personal or existing one.
 
-1. **Supabase project** — Postgres, Auth, and Storage. Apply `supabase/migrations/` and `supabase/seed.sql`.
+1. **Supabase project** — Postgres, Auth, and Storage. Apply migrations in filename order, including `20261230160000_phase7_grants_reports.sql` and `20261230180000_phase8_gallery_specs.sql`, then `supabase/seed.sql`.
 2. **Supabase Auth email** — set custom SMTP **and** turn off "Confirm email". Built-in Supabase mail only delivers to the project team, at about 2 messages per hour, so a reviewer's signup email would never arrive.
 3. **SMTP for app email** — a verified domain, or a provider that allows a verified single sender. Resend's `resend.dev` sender only delivers to your own address.
 4. **Razorpay test mode** — key id, key secret, and webhook secret. Enable international payments if Phase 0 keeps GBP.
@@ -223,7 +244,7 @@ Use a **new** Vercel account and a **new** Supabase project. Do not reuse a pers
 - Delivery is included in the price; `delivery_minor` is 0 (D-10).
 - Gallery images are engine-made samples labelled "Sample work" (D-13).
 - Invoice PDFs in test mode are marked "TEST MODE: not a valid tax invoice".
-- Currency stays GBP unless the Phase 0 Razorpay test forces INR.
+- Currency is INR after the Phase 0 Razorpay test refused GBP.
 
 ---
 
@@ -232,7 +253,7 @@ Use a **new** Vercel account and a **new** Supabase project. Do not reuse a pers
 | File | Purpose |
 |---|---|
 | [`SPEC.md`](./SPEC.md) | Build spec |
-| [`DECISIONS.md`](./DECISIONS.md) | PRD ambiguities and decisions D-1 to D-28 |
+| [`DECISIONS.md`](./DECISIONS.md) | PRD ambiguities and decisions D-1 to D-40 |
 | [`docs/SCHEMA.md`](./docs/SCHEMA.md) | Tables, relationships, RLS, storage |
 | [`docs/PHASE0.md`](./docs/PHASE0.md) | Phase 0 local proofs and blocked live checks |
 | [`docs/PHASE1.md`](./docs/PHASE1.md) | Phase 1 foundations, RLS, and permission tests |
@@ -240,5 +261,8 @@ Use a **new** Vercel account and a **new** Supabase project. Do not reuse a pers
 | [`docs/PHASE3.md`](./docs/PHASE3.md) | Phase 3 layout, fitText, and print engine |
 | [`docs/PHASE4.md`](./docs/PHASE4.md) | Phase 4 designer, constraints, uploads, and score |
 | [`docs/PHASE5.md`](./docs/PHASE5.md) | Phase 5 proofs, checkout, pipeline, invoices |
+| [`docs/PHASE6.md`](./docs/PHASE6.md) | Phase 6 CSV merge, print worker, ZIP |
+| [`docs/PHASE7.md`](./docs/PHASE7.md) | Phase 7 customer and admin dashboards |
+| [`docs/PHASE8.md`](./docs/PHASE8.md) | Phase 8 gallery, motion, email, accessibility |
 | [`.env.example`](./.env.example) | Environment variable names only |
 | [`.cursor/rules/project.mdc`](./.cursor/rules/project.mdc) | Always-on project rules |

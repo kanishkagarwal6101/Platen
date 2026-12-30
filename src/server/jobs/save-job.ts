@@ -12,6 +12,8 @@ import {
   PriceResolveError,
   resolvePrice,
 } from "@/server/pricing/resolve-price";
+import { readCsvMerge, withCsvMerge } from "@/core/csv/job-state";
+import { csvQuantity } from "@/core/csv/validate";
 
 export const jobWriteSchema = z.object({
   productSlug: z.string().min(1).max(80),
@@ -118,7 +120,7 @@ export async function updateQuoteJob(args: {
   const supabase = createServiceSupabase();
   const { data: job, error } = await supabase
     .from("jobs")
-    .select("id, order_id, stage, product_id, artwork_source")
+    .select("id, order_id, stage, product_id, artwork_source, config, quantity")
     .eq("id", args.jobId)
     .maybeSingle();
   if (error || !job) {
@@ -143,7 +145,15 @@ export async function updateQuoteJob(args: {
   if (!found || found.division.product.id !== job.product_id) {
     throw new JobWriteError(404, "NOT_FOUND", "Not found.");
   }
-  const priced = resolveOrThrow(found.division.product, found.snapshot.settings, args.input);
+  const csvMerge = readCsvMerge(job.config);
+  const quantity =
+    csvMerge && !artworkOnly
+      ? csvQuantity(csvMerge.included.length, csvMerge.copiesPerRow)
+      : args.input.quantity;
+  const priced = resolveOrThrow(found.division.product, found.snapshot.settings, {
+    ...args.input,
+    quantity,
+  });
   const design = args.input.design ? parseDesign(args.input.design) : null;
   if (job.artwork_source === "designer" || args.input.artworkSource === "designer") {
     if (!design) {
@@ -151,6 +161,8 @@ export async function updateQuoteJob(args: {
     }
     assertDesign(design, found.division.product, args.input.placeholders);
   }
+
+  const nextConfig = withCsvMerge({ ...priced.job } as Record<string, unknown>, csvMerge);
 
   const { error: updateError } = await supabase
     .from("jobs")
@@ -162,7 +174,7 @@ export async function updateQuoteJob(args: {
             needs_staff_check: args.input.artworkSource === "upload",
           }
         : {
-            config: priced.job,
+            config: nextConfig,
             quantity: priced.job.quantity,
             price_snapshot: priced.price,
             net_minor: priced.price.netMinor,
@@ -253,6 +265,8 @@ async function draftOrderId(
     .eq("status", "draft")
     .maybeSingle();
   if (existing.data?.id) {
+    // A draft opened before the INR switch must not keep charging in GBP.
+    await supabase.from("orders").update({ currency }).eq("id", existing.data.id);
     return existing.data.id;
   }
   const created = await supabase

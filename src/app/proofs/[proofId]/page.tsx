@@ -59,13 +59,23 @@ export default async function ProofPage({
       ? (proof.preview_paths as Record<string, unknown>)
       : {};
   const pngPath = typeof previewPaths.png === "string" ? previewPaths.png : null;
+  const contactPath =
+    typeof previewPaths.contactSheet === "string" ? previewPaths.contactSheet : null;
   let previewUrl: string | null = null;
+  let contactSheetUrl: string | null = null;
   if (pngPath) {
     const signed = await createServiceSupabase()
       .storage.from("proofs")
       .createSignedUrl(pngPath, 300);
     previewUrl = signed.data?.signedUrl ?? null;
   }
+  if (contactPath) {
+    const signed = await createServiceSupabase()
+      .storage.from("proofs")
+      .createSignedUrl(contactPath, 300);
+    contactSheetUrl = signed.data?.signedUrl ?? null;
+  }
+  const csvRows = Array.isArray(snapshot.csvRows) ? snapshot.csvRows : null;
 
   return (
     <>
@@ -80,6 +90,8 @@ export default async function ProofPage({
         heightMm={typeof config.heightMm === "number" ? config.heightMm : 0}
         mirrorNote={print.mirror === true}
         localPreview={false}
+        contactSheetUrl={contactSheetUrl}
+        csvRowsJson={csvRows ? JSON.stringify(csvRows) : null}
       />
     </>
   );

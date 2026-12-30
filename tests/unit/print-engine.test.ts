@@ -89,4 +89,26 @@ describe("print engine", () => {
     expect(result.pngWidthPx).toBe(mmToPx(54, 300));
     expect(result.pngHeightPx).toBe(mmToPx(54, 300));
   });
+
+  it("keeps 007 in a CSV row filename and substitutes the field", async () => {
+    const result = await renderPrintFiles({
+      design: SAMPLE_RACE_DESIGN,
+      rules: SAMPLE_RACE_RULES,
+      fields: { number: "007" },
+      names: {
+        orderNumber: "DH26-00042",
+        productCode: "RACE-NUMBERS",
+        approvalDate: new Date("2026-12-30T12:00:00Z"),
+        jobNo: 1,
+        rowNo: 1,
+        firstMappedValue: "007",
+      },
+    });
+    expect(result.pdfFilename).toBe(
+      "DH26-00042_RACE-NUMBERS_20261230_J1-ROW-0001-007.pdf",
+    );
+    expect(result.pngFilename).toBe(
+      "DH26-00042_RACE-NUMBERS_20261230_J1-ROW-0001-007.png",
+    );
+  });
 });

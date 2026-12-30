@@ -45,7 +45,9 @@ export default async function AccountLayout({
           </h1>
         </div>
         <SectionNav items={ACCOUNT_NAV} />
-        {children}
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
       </div>
     </>
   );

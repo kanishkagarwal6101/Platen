@@ -15,11 +15,18 @@ const idSchema = z.string().uuid();
 
 export default async function DesignJobPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ jobId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireUser();
   const { jobId } = await params;
+  const query = await searchParams;
+  const changed =
+    typeof query.changed === "string" && query.changed.length > 0
+      ? query.changed
+      : null;
   const parsed = idSchema.safeParse(jobId);
   if (!parsed.success) {
     notFound();
@@ -73,6 +80,12 @@ export default async function DesignJobPage({
     : null;
 
   return (
+    <>
+      {changed ? (
+        <p className="border-b border-warn/40 bg-surface px-4 py-3 text-sm text-warn">
+          {changed} The artwork is loaded. Update the configuration, then create a new proof.
+        </p>
+      ) : null}
     <DesignerLoader
       product={{
         slug: product.slug,
@@ -96,5 +109,6 @@ export default async function DesignJobPage({
       jobId={jobRow.id}
       initialDesign={initialDesign}
     />
+    </>
   );
 }

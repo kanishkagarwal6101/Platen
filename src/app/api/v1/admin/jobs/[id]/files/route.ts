@@ -39,7 +39,7 @@ export async function GET(
       .maybeSingle();
     const { data: runs } = await supabase
       .from("print_runs")
-      .select("id, status")
+      .select("id, status, rows_done, rows_total, error")
       .eq("job_id", parsed.data)
       .order("created_at", { ascending: false })
       .limit(1);
@@ -50,6 +50,10 @@ export async function GET(
         reason: unlock.reason,
         files: [],
       });
+    }
+    if (run.status === "running" || run.status === "queued") {
+      const { restartExpiredPrintRuns } = await import("@/server/print/process-print-run");
+      await restartExpiredPrintRuns();
     }
     const { data: files } = await supabase
       .from("print_files")
@@ -73,6 +77,11 @@ export async function GET(
     return NextResponse.json({
       filesStatus: job?.files_status ?? "locked",
       reason: unlock.reason,
+      rowsDone: run.rows_done,
+      rowsTotal: run.rows_total,
+      printRunId: run.id,
+      error: run.error,
+      zipPath: `/api/v1/admin/jobs/${parsed.data}/files/zip`,
       files: signed,
     });
   } catch (error) {

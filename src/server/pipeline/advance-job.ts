@@ -97,7 +97,11 @@ export async function advanceJob(input: AdvanceJobInput): Promise<{
 
   const { data: updated, error: updateError } = await supabase
     .from("jobs")
-    .update({ stage: input.to })
+    .update(
+      input.to === "completed"
+        ? { stage: input.to, archived_at: new Date().toISOString() }
+        : { stage: input.to },
+    )
     .eq("id", row.id)
     .eq("stage", row.stage)
     .select("id")

@@ -44,7 +44,9 @@ export default async function AdminLayout({
           <h1 className="mt-1 text-3xl text-ink">Admin console</h1>
         </div>
         <SectionNav items={ADMIN_NAV} />
-        {children}
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
       </div>
     </>
   );

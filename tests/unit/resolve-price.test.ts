@@ -16,9 +16,10 @@ describe("resolvePrice", () => {
       materialId: labels.materials[0]!.id,
       optionIds: [labels.options[0]!.id],
     });
-    expect(priced.price.netMinor).toBe(508);
-    expect(priced.price.vatMinor).toBe(102);
-    expect(priced.price.grossMinor).toBe(610);
+    // SPEC §6.3 GBP row, with every seed rate × 100 for INR. Rounding is not × 100.
+    expect(priced.price.netMinor).toBe(50800);
+    expect(priced.price.vatMinor).toBe(10160);
+    expect(priced.price.grossMinor).toBe(60960);
   });
 
   it("reproduces the SPEC race row with safety pins", () => {
@@ -32,8 +33,8 @@ describe("resolvePrice", () => {
       materialId: race.materials[0]!.id,
       optionIds: [pins!.id],
     });
-    expect(priced.price.netMinor).toBe(5037);
-    expect(priced.price.grossMinor).toBe(6044);
+    expect(priced.price.netMinor).toBe(503748);
+    expect(priced.price.grossMinor).toBe(604498);
   });
 
   it("ignores a client-supplied total by never reading one", () => {
@@ -44,6 +45,6 @@ describe("resolvePrice", () => {
       quantity: 1,
       materialId: labels.materials[0]!.id,
     });
-    expect(priced.price.grossMinor).toBe(610);
+    expect(priced.price.grossMinor).toBe(60960);
   });
 });

@@ -16,6 +16,7 @@ import type { ProductView } from "@/lib/catalogue-view";
 import { loadBrowserFontMap } from "@/lib/browser-fonts";
 import { readLocalDraft, writeLocalDraft } from "@/lib/draft-storage";
 import { KonvaCanvas } from "./konva-canvas";
+import { CsvPanel } from "./csv-panel";
 
 export type DesignerTemplate = {
   id: string;
@@ -35,7 +36,7 @@ export type DesignerAppProps = {
 };
 
 type AssetPreview = { url: string; widthPx: number; heightPx: number };
-type Panel = "tools" | "props" | "layers" | "templates" | "score" | "upload";
+type Panel = "tools" | "props" | "layers" | "templates" | "score" | "upload" | "csv";
 type SaveState = "idle" | "saving" | "saved" | "error";
 
 function newId(): string {
@@ -730,6 +731,7 @@ export function DesignerApp({
                 ["templates", "Templates"],
                 ["score", "Score"],
                 ["upload", "Upload"],
+                ["csv", "CSV"],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -759,6 +761,7 @@ export function DesignerApp({
               <Properties
                 selected={selected}
                 mono={product.config.print.colourMode === "mono"}
+                variableData={product.config.variableData}
                 onChange={replaceElement}
               />
             ) : null}
@@ -786,6 +789,15 @@ export function DesignerApp({
                 onUpload={onUpload}
               />
             ) : null}
+            {panel === "csv" && product.config.variableData ? (
+              <CsvPanel
+                design={design}
+                productSlug={product.slug}
+                jobId={jobId}
+                signedIn={signedIn}
+                supabaseConfigured={supabaseConfigured}
+              />
+            ) : null}
           </div>
         </section>
 
@@ -802,6 +814,7 @@ export function DesignerApp({
             <Properties
               selected={selected}
               mono={product.config.print.colourMode === "mono"}
+              variableData={product.config.variableData}
               onChange={replaceElement}
             />
           </div>
@@ -830,6 +843,17 @@ export function DesignerApp({
               onUpload={onUpload}
             />
           </div>
+          {product.config.variableData ? (
+            <div className="mt-4">
+              <CsvPanel
+                design={design}
+                productSlug={product.slug}
+                jobId={jobId}
+                signedIn={signedIn}
+                supabaseConfigured={supabaseConfigured}
+              />
+            </div>
+          ) : null}
         </aside>
       </div>
     </div>
@@ -939,10 +963,12 @@ function TemplateList({
 function Properties({
   selected,
   mono,
+  variableData,
   onChange,
 }: {
   selected: DesignElement | undefined;
   mono: boolean;
+  variableData: boolean;
   onChange: (element: DesignElement) => void;
 }) {
   if (!selected) {
@@ -963,6 +989,23 @@ function Properties({
               }
             />
           </label>
+          {variableData ? (
+            <label className="text-sm text-muted">
+              CSV field
+              <input
+                className="mt-1 h-11 w-full rounded-[3px] border border-ink/20 px-2 text-ink"
+                value={selected.field ?? ""}
+                placeholder="number"
+                onChange={(event) => {
+                  const field = event.target.value.trim();
+                  onChange({
+                    ...selected,
+                    field: field.length > 0 ? field : undefined,
+                  });
+                }}
+              />
+            </label>
+          ) : null}
           <label className="text-sm text-muted">
             Font
             <select

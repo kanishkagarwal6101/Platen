@@ -7,13 +7,17 @@ import { scoreDesign } from "@/core/preflight/score-design";
 import { validateDesign } from "@/core/constraints/validate-design";
 import type { ProofSnapshot } from "@/core/proofs/canonical";
 import { latestProof } from "@/core/pipeline/unlock";
+import { designFieldNames, validateCsvMerge } from "@/core/csv";
+import { readCsvMerge } from "@/core/csv/job-state";
 import { loadAllGlyphFonts } from "@/server/fonts";
 import { advanceJob } from "@/server/pipeline/advance-job";
 import { PipelineError } from "@/server/pipeline/errors";
 import { snapshotHash } from "@/server/proofs/hash";
 import { renderProofPng } from "@/server/proofs/render-proof";
+import { renderContactSheetPng } from "@/server/proofs/contact-sheet";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
-import { queueEmail, signInLink } from "@/server/email/notify";
+import { queueEmail } from "@/server/email/notify";
+import type { IncludedCsvRow } from "@/core/csv/validate";
 
 type JobRecord = {
   id: string;
@@ -109,6 +113,30 @@ export async function createProofVersion(args: {
     throw new PipelineError(422, "UPLOAD_REQUIRED", "Upload artwork before creating a proof.");
   }
 
+  let csvRows: IncludedCsvRow[] | null = null;
+  const csvMerge = readCsvMerge(record.config);
+  if (design && csvMerge) {
+    const requiredFields = designFieldNames(design);
+    const checkedCsv = validateCsvMerge({
+      design,
+      fonts: loadAllGlyphFonts(),
+      headers: csvMerge.headers,
+      rows: csvMerge.rows,
+      mapping: csvMerge.mapping,
+      requiredFields,
+      excludedRowNos: csvMerge.excludedRowNos,
+    });
+    if (!checkedCsv.ok) {
+      throw new PipelineError(
+        422,
+        "CSV_INVALID",
+        checkedCsv.issues[0]?.message ?? "Fix the CSV before creating a proof.",
+        checkedCsv.issues,
+      );
+    }
+    csvRows = checkedCsv.included;
+  }
+
   const snapshot: ProofSnapshot = {
     schema: 1,
     artworkSource: record.artwork_source,
@@ -118,7 +146,7 @@ export async function createProofVersion(args: {
     assetHashes: assetRows
       .map((row) => row.sha256)
       .filter((value): value is string => typeof value === "string"),
-    csvRows: null,
+    csvRows,
     upload: artwork
       ? { assetId: artwork.id, sha256: artwork.sha256, mime: artwork.mime }
       : null,
@@ -141,12 +169,15 @@ export async function createProofVersion(args: {
   }
 
   let previewPath: string | null = null;
+  let contactPath: string | null = null;
   if (design) {
+    const firstFields = csvRows?.[0]?.values;
     const png = renderProofPng({
       design,
       bleedMm: productConfig.print.bleedMm,
       safeMm: productConfig.print.safeMm,
       colourMode: productConfig.print.colourMode,
+      fields: firstFields,
     });
     previewPath = `${order.account_id}/${randomUUID()}.png`;
     const uploaded = await supabase.storage
@@ -154,6 +185,23 @@ export async function createProofVersion(args: {
       .upload(previewPath, png.pngBytes, { contentType: "image/png", upsert: false });
     if (uploaded.error) {
       previewPath = null;
+    }
+    if (csvRows && csvRows.length > 0) {
+      const sheet = await renderContactSheetPng({
+        design,
+        rows: csvRows,
+        fields: designFieldNames(design),
+        bleedMm: productConfig.print.bleedMm,
+        safeMm: productConfig.print.safeMm,
+        colourMode: productConfig.print.colourMode,
+      });
+      contactPath = `${order.account_id}/${randomUUID()}.png`;
+      const sheetUp = await supabase.storage
+        .from("proofs")
+        .upload(contactPath, sheet.pngBytes, { contentType: "image/png", upsert: false });
+      if (sheetUp.error) {
+        contactPath = null;
+      }
     }
   }
 
@@ -164,7 +212,10 @@ export async function createProofVersion(args: {
       version,
       snapshot,
       snapshot_hash: hash,
-      preview_paths: previewPath ? { png: previewPath } : null,
+      preview_paths:
+        previewPath || contactPath
+          ? { png: previewPath, contactSheet: contactPath }
+          : null,
       status: "pending",
       created_by: args.actorId,
       note: args.note ?? null,
@@ -192,7 +243,9 @@ export async function createProofVersion(args: {
       to: email,
       template: "proof_ready",
       dedupeKey: `job:${record.id}:proof:${version}:ready`,
-      text: `Proof v${version} is ready. Sign in to review it: ${signInLink(`/proofs/${inserted.data.id}`)}`,
+      text: `Proof v${version} is ready for approval.`,
+      actionPath: `/proofs/${inserted.data.id}`,
+      actionLabel: "Review the proof",
       orderId: order.id,
       jobId: record.id,
     });

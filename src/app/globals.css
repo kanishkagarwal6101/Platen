@@ -49,6 +49,73 @@ h3 {
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -3rem;
+  z-index: 50;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  padding: 0.5rem 0.75rem;
+  transition: top 200ms ease-out;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+a,
+button,
+input,
+select,
+textarea {
+  transition:
+    color 200ms ease-out,
+    border-color 200ms ease-out,
+    background-color 200ms ease-out,
+    opacity 200ms ease-out;
+}
+
+.setup-sheet line,
+.setup-sheet rect,
+.setup-sheet ellipse,
+.setup-sheet text {
+  transition:
+    x 200ms ease-out,
+    y 200ms ease-out,
+    x1 200ms ease-out,
+    x2 200ms ease-out,
+    y1 200ms ease-out,
+    y2 200ms ease-out,
+    width 200ms ease-out,
+    height 200ms ease-out,
+    cx 200ms ease-out,
+    cy 200ms ease-out,
+    rx 200ms ease-out,
+    ry 200ms ease-out;
+}
+
+.approval-stamp {
+  display: inline-block;
+  border: 2px solid var(--ok);
+  color: var(--ok);
+  padding: 0.75rem 1rem;
+  transform: rotate(-6deg);
+  animation: stamp-in 250ms ease-out;
+}
+
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.12);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-6deg) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -56,5 +123,11 @@ h3 {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .approval-stamp {
+    animation: none;
+    transform: none;
   }
 }

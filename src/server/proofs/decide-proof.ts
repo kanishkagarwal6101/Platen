@@ -2,12 +2,15 @@ import "server-only";
 
 import { latestProof } from "@/core/pipeline/unlock";
 import { parseDesign } from "@/core/layout/design";
+import { parseProductConfig } from "@/core/catalogue/product-config";
+import { scoreDesign } from "@/core/preflight/score-design";
+import { loadAllGlyphFonts } from "@/server/fonts";
 import { advanceJob } from "@/server/pipeline/advance-job";
 import { PipelineError } from "@/server/pipeline/errors";
 import { hashesMatch } from "@/server/proofs/hash";
 import { unlockJobFiles } from "@/server/print/unlock-files";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
-import { adminNotifyAddress, queueEmail, signInLink } from "@/server/email/notify";
+import { adminNotifyAddress, queueEmail } from "@/server/email/notify";
 import type { ProofSnapshot } from "@/core/proofs/canonical";
 
 type ProofRecord = {
@@ -71,13 +74,42 @@ export async function approveProof(args: {
 
   if (loaded.proof.snapshot.artworkSource === "designer" && loaded.proof.snapshot.design) {
     const design = parseDesign(loaded.proof.snapshot.design);
+    let readiness: number | null = null;
+    const { data: product } = await supabase
+      .from("products")
+      .select("config")
+      .eq("id", loaded.job.product_id)
+      .maybeSingle();
+    if (product) {
+      const productConfig = parseProductConfig(product.config);
+      readiness = scoreDesign({
+        design,
+        fonts: loadAllGlyphFonts(),
+        rules: {
+          safeMm: productConfig.print.safeMm,
+          keepouts: productConfig.print.keepouts,
+          dpi: productConfig.print.dpi,
+        },
+      }).score;
+    }
+    const { data: previewRow } = await supabase
+      .from("proofs")
+      .select("preview_paths")
+      .eq("id", loaded.proof.id)
+      .maybeSingle();
+    const preview =
+      previewRow?.preview_paths && typeof previewRow.preview_paths === "object"
+        ? (previewRow.preview_paths as Record<string, unknown>)
+        : {};
     await supabase.from("saved_designs").insert({
       account_id: args.accountId,
       product_id: loaded.job.product_id,
       name: `Proof v${loaded.proof.version}`,
       config: loaded.job.config,
       design,
+      readiness_score: readiness,
       source_proof_id: loaded.proof.id,
+      thumbnail_path: typeof preview.png === "string" ? preview.png : null,
     });
   }
 
@@ -87,7 +119,9 @@ export async function approveProof(args: {
       to: email,
       template: "proof_approved",
       dedupeKey: `proof:${loaded.proof.id}:approved`,
-      text: `You approved proof v${loaded.proof.version}. ${signInLink(`/proofs/${loaded.proof.id}`)}`,
+      text: `You approved proof v${loaded.proof.version}.`,
+      actionPath: `/proofs/${loaded.proof.id}`,
+      actionLabel: "View the proof",
       orderId: loaded.order.id,
       jobId: loaded.job.id,
     });
@@ -160,6 +194,8 @@ export async function requestProofChanges(args: {
       template: "changes_requested",
       dedupeKey: `proof:${loaded.proof.id}:changes`,
       text: `Changes requested on proof v${loaded.proof.version}: ${comment}`,
+      actionPath: `/admin/jobs/${loaded.job.id}`,
+      actionLabel: "Open the job",
       orderId: loaded.order.id,
       jobId: loaded.job.id,
     });

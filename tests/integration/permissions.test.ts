@@ -98,6 +98,7 @@ describe.skipIf(!live)("Supabase permission tests", () => {
   let orderId = "";
   let proofId = "";
   let invoiceId = "";
+  let designId = "";
   let productId = "";
   const createdUserIds: string[] = [];
 
@@ -191,6 +192,22 @@ describe.skipIf(!live)("Supabase permission tests", () => {
     }
     invoiceId = invoice.id as string;
 
+    const { data: design, error: designError } = await service
+      .from("saved_designs")
+      .insert({
+        account_id: customerA.accountId,
+        product_id: productId,
+        name: "Customer A design",
+        config: { widthMm: 50, heightMm: 50 },
+        design: { schema: 1 },
+      })
+      .select("id")
+      .single();
+    if (designError || !design) {
+      throw new Error(designError?.message ?? "saved design insert failed");
+    }
+    designId = design.id as string;
+
     await service.storage
       .from("artwork")
       .upload(`${customerA.accountId}/secret.txt`, "customer-a", {
@@ -208,6 +225,9 @@ describe.skipIf(!live)("Supabase permission tests", () => {
   afterAll(async () => {
     if (!service) {
       return;
+    }
+    if (designId) {
+      await service.from("saved_designs").delete().eq("id", designId);
     }
     if (orderId) {
       await service.from("invoices").delete().eq("order_id", orderId);
@@ -241,6 +261,11 @@ describe.skipIf(!live)("Supabase permission tests", () => {
       .select("id")
       .eq("id", invoiceId);
     expect(invoice.data ?? []).toHaveLength(0);
+    const design = await customerB.client
+      .from("saved_designs")
+      .select("id")
+      .eq("id", designId);
+    expect(design.data ?? []).toHaveLength(0);
 
     const artwork = await customerB.client.storage
       .from("artwork")

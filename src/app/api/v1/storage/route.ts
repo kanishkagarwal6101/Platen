@@ -15,13 +15,16 @@ const querySchema = z.object({
 /** Signed URL lasts 5 minutes (SPEC §5.3). RLS decides whether the object is visible. */
 export async function GET(request: Request) {
   try {
-    await requireUserApi();
+    const user = await requireUserApi();
     const url = new URL(request.url);
     const parsed = querySchema.safeParse({
       bucket: url.searchParams.get("bucket"),
       path: url.searchParams.get("path"),
     });
     if (!parsed.success) {
+      return jsonError(404, "NOT_FOUND", "Not found.");
+    }
+    if (parsed.data.bucket === "production" && user.profile.role !== "admin") {
       return jsonError(404, "NOT_FOUND", "Not found.");
     }
 

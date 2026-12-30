@@ -46,7 +46,7 @@ export function SetupPreview({
     <figure className="border border-ink/15 bg-surface p-3">
       <svg
         viewBox={`0 0 ${viewW} ${viewH}`}
-        className="h-auto w-full"
+        className="setup-sheet h-auto w-full"
         role="img"
         aria-label={`Setup sheet, ${widthMm} by ${heightMm} millimetres`}
       >

@@ -74,6 +74,18 @@ export type {
   JobConfig,
 } from "./catalogue/job-config";
 export { planAdvance, stagesAfterPayment, nextAdminStage } from "./pipeline/advance";
+export { jobTracker, stageLabel } from "./pipeline/tracker";
+export { reorderCompatibility, readStoredJobConfig } from "./dashboard/reorder-compat";
+export { parseQueueQuery, QUEUE_PAGE_SIZE } from "./dashboard/queue-query";
+export { customerJobFiles, containsProductionLeak } from "./dashboard/customer-files";
+export { adminSelfChangeBlock } from "./dashboard/admin-guard";
+export { summarisePaidReport } from "./dashboard/reports";
+export {
+  groupGalleryByFamily,
+  makeLikeThisHref,
+  parseGallerySpecs,
+  SAMPLE_WORK_LABEL,
+} from "./gallery/gallery-item";
 export { canUnlockFiles, latestProof } from "./pipeline/unlock";
 export { canPayForJob } from "./pipeline/checkout-gate";
 export {

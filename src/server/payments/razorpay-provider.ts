@@ -79,6 +79,21 @@ export function createRazorpayProvider(): PaymentProvider {
       );
     },
 
+    async fetchOrderPaid(providerOrderId: string): Promise<boolean> {
+      const config = requireConfig();
+      const client = new Razorpay({
+        key_id: config.keyId,
+        key_secret: config.keySecret,
+      });
+      const order = await client.orders.fetch(providerOrderId);
+      if (String(order.status) === "paid") {
+        return true;
+      }
+      const payments = await client.orders.fetchPayments(providerOrderId);
+      const items = Array.isArray(payments.items) ? payments.items : [];
+      return items.some((payment) => String(payment.status) === "captured");
+    },
+
     async fetchPayment(providerPaymentId: string): Promise<FetchedPayment> {
       const config = requireConfig();
       const client = new Razorpay({

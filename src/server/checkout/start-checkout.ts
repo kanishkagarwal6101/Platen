@@ -38,7 +38,7 @@ export async function startCheckout(args: {
   const supabase = createServiceSupabase();
   const { data: order } = await supabase
     .from("orders")
-    .select("id, status, checkout_locked_until, order_number")
+    .select("id, status, checkout_locked_until, checkout_provider_order_id, order_number")
     .eq("account_id", args.accountId)
     .eq("status", "draft")
     .maybeSingle();
@@ -49,11 +49,23 @@ export async function startCheckout(args: {
     order.checkout_locked_until &&
     new Date(order.checkout_locked_until).getTime() > Date.now()
   ) {
-    throw new PipelineError(
-      409,
-      "CHECKOUT_LOCKED",
-      "This order is already being paid. Wait or try again if the payment failed.",
-    );
+    const providerOrderId = order.checkout_provider_order_id;
+    const paid = providerOrderId
+      ? await createRazorpayProvider().fetchOrderPaid(providerOrderId)
+      : false;
+    if (paid) {
+      throw new PipelineError(
+        409,
+        "CHECKOUT_LOCKED",
+        "This order is already being paid. Wait or try again if the payment failed.",
+      );
+    }
+    // SPEC §9.3: unlock on failure once Razorpay confirms no payment was made.
+    await supabase
+      .from("orders")
+      .update({ checkout_locked_until: null, checkout_provider_order_id: null })
+      .eq("id", order.id)
+      .eq("status", "draft");
   }
 
   const preview = await repriceDraftOrder(order.id, { persist: false });

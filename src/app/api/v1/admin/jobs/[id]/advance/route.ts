@@ -5,7 +5,7 @@ import { requireAdminApi } from "@/server/auth/session";
 import { jsonError } from "@/server/http/auth-response";
 import { handlePipelineRouteError } from "@/server/http/pipeline-response";
 import { advanceJob } from "@/server/pipeline/advance-job";
-import { queueEmail, signInLink } from "@/server/email/notify";
+import { queueEmail } from "@/server/email/notify";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
 
 export const runtime = "nodejs";
@@ -72,8 +72,10 @@ export async function POST(
                   : `job:${job.id}:completed`,
               text:
                 moved.to === "production"
-                  ? `Production started for order ${order.order_number}. ${signInLink(`/orders/${job.order_id}`)}`
-                  : `Order ${order.order_number} is complete. ${signInLink(`/orders/${job.order_id}`)}`,
+                  ? `Production started for order ${order.order_number}.`
+                  : `Order ${order.order_number} is complete.`,
+              actionPath: `/orders/${job.order_id}`,
+              actionLabel: "View the order",
               orderId: job.order_id,
               jobId: job.id,
             });

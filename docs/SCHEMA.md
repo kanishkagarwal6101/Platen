@@ -13,6 +13,14 @@ Conventions:
 
 `is_admin()` and `is_member(account_id)` are `security definer` functions with a fixed `search_path`. Both also require `profiles.status = 'active'`.
 
+Apply migrations in filename order, then `supabase/seed.sql`:
+
+1. `supabase/migrations/20261230120000_phase1_schema.sql`
+2. `supabase/migrations/20261230120100_phase1_rls_storage.sql`
+3. `supabase/migrations/20261230140000_phase5_checkout_lock.sql`
+4. `supabase/migrations/20261230160000_phase7_grants_reports.sql`
+5. `supabase/migrations/20261230180000_phase8_gallery_specs.sql`
+
 ---
 
 ## Entity relationship diagram
@@ -206,7 +214,7 @@ Seed at least three templates per product. Fractions convert to millimetres when
 | `division_id` | FK `divisions.id` |
 | `title` | Display title |
 | `image_path` | `public-media` |
-| `specs` | jsonb shown on the gallery card |
+| `specs` | jsonb shown on the gallery card: size, material, and the configurator fields used by “Make one like this” |
 | `is_sample` | True for engine-made samples (D-13) |
 | `sort_order` | Display order |
 | `created_at` | UTC |
@@ -555,7 +563,7 @@ Enforce access in three places: `proxy.ts` (session refresh and signed-out redir
 
 The customer API exposes a job's `files_status` label, never file paths.
 
-The service-role key is only used in `src/server/`, which imports `server-only`.
+The service-role key is only used in `src/server/`, which imports `server-only`. The service role still needs table `GRANT`s; apply `20261230160000_phase7_grants_reports.sql` or PostgREST returns `42501`.
 
 ---
 

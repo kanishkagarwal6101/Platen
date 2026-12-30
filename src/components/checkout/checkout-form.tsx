@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { formatMinor } from "@/core/money";
 
 type Address = {
   name: string;
@@ -23,11 +24,14 @@ const empty: Address = {
 
 declare global {
   interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+    Razorpay?: new (options: Record<string, unknown>) => {
+      open: () => void;
+      on: (event: string, handler: () => void) => void;
+    };
   }
 }
 
-export function CheckoutForm() {
+export function CheckoutForm({ currency }: { currency: string }) {
   const router = useRouter();
   const [billing, setBilling] = useState<Address>(empty);
   const [delivery, setDelivery] = useState<Address>(empty);
@@ -70,7 +74,24 @@ export function CheckoutForm() {
         typeof (body as { error?: { message?: string } }).error?.message === "string"
           ? (body as { error: { message: string } }).error.message
           : "Checkout could not start.";
-      setNotice(message);
+      const details =
+        typeof body === "object" &&
+        body !== null &&
+        "error" in body &&
+        Array.isArray((body as { error?: { details?: unknown } }).error?.details)
+          ? ((body as { error: { details: { oldGrossMinor?: number; newGrossMinor?: number }[] } })
+              .error.details)
+          : [];
+      const priceLines = details
+        .filter(
+          (item) =>
+            typeof item.oldGrossMinor === "number" && typeof item.newGrossMinor === "number",
+        )
+        .map(
+          (item) =>
+            `Was ${formatMinor(item.oldGrossMinor!, currency)}, now ${formatMinor(item.newGrossMinor!, currency)}.`,
+        );
+      setNotice([message, ...priceLines].join(" "));
       return;
     }
     const started = body as {
@@ -86,6 +107,9 @@ export function CheckoutForm() {
       setBusy(false);
       setNotice("Razorpay Checkout did not load.");
       return;
+    }
+    async function releaseLock() {
+      await fetch("/api/v1/checkout/unlock", { method: "POST" }).catch(() => undefined);
     }
     const checkout = new window.Razorpay({
       key: started.keyId,
@@ -116,10 +140,16 @@ export function CheckoutForm() {
       },
       modal: {
         ondismiss: () => {
+          void releaseLock();
           setBusy(false);
           setNotice("Payment was closed. The cart is unchanged. Try again when you are ready.");
         },
       },
+    });
+    checkout.on("payment.failed", () => {
+      void releaseLock();
+      setBusy(false);
+      setNotice("Payment failed. The cart is unchanged. Try again when you are ready.");
     });
     checkout.open();
   }

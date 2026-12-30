@@ -7,6 +7,7 @@ import { requireUser } from "@/server/auth/session";
 import { getSupabasePublicConfig } from "@/server/env";
 import { accountIdForUser } from "@/server/jobs/account";
 import { loadDraftCart } from "@/server/checkout/load-cart";
+import { loadCatalogue } from "@/server/catalogue/load-catalogue";
 
 export const dynamic = "force-dynamic";
 
@@ -22,11 +23,17 @@ export default async function CartPage() {
   const user = await requireUser();
   const accountId = await accountIdForUser(user.id);
   const cart = accountId ? await loadDraftCart(accountId) : { order: null, jobs: [] };
+  const catalogue = await loadCatalogue();
+  const currency = cart.order?.currency ?? catalogue.settings.currency;
 
   return (
     <>
       <ShellHeader />
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8"
+      >
         <h1 className="text-3xl text-ink">Cart</h1>
         {cart.jobs.length === 0 ? (
           <EmptyState
@@ -45,7 +52,7 @@ export default async function CartPage() {
                   {job.proofStatus ? ` · proof ${job.proofStatus}` : " · no proof yet"}
                   {` · files ${job.filesStatus}`}
                 </p>
-                <p className="mt-2">{formatMinor(job.grossMinor, cart.order?.currency ?? "GBP")}</p>
+                <p className="mt-2">{formatMinor(job.grossMinor, currency)}</p>
                 {job.payBlock ? <p className="mt-2 text-sm text-warn">{job.payBlock}</p> : null}
                 {job.artworkSource === "upload" && job.canPay ? (
                   <p className="mt-2 text-sm text-muted">
@@ -72,7 +79,7 @@ export default async function CartPage() {
               Total{" "}
               {formatMinor(
                 cart.jobs.reduce((sum, job) => sum + job.grossMinor, 0),
-                cart.order?.currency ?? "GBP",
+                currency,
               )}
             </p>
             <Link
