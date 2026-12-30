@@ -64,7 +64,7 @@ export function ProfileForm({
 
   return (
     <form
-      className="grid gap-3 border border-ink/15 bg-surface p-6"
+      className="grid gap-3 glass p-6"
       onSubmit={(event) => {
         event.preventDefault();
         void save();
@@ -78,19 +78,19 @@ export function ProfileForm({
       <label className="text-sm">
         Name
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
       </label>
       <label className="text-sm">
         Email
-        <input className="mt-1 h-11 w-full border border-ink/20 px-2" value={email} readOnly />
+        <input className="mt-1 field w-full" value={email} readOnly />
       </label>
       <label className="text-sm">
         Phone
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           value={phoneValue}
           onChange={(event) => setPhoneValue(event.target.value)}
         />
@@ -98,7 +98,7 @@ export function ProfileForm({
       <label className="text-sm">
         Address
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           value={address.line1}
           onChange={(event) => setAddress({ ...address, line1: event.target.value })}
         />
@@ -106,7 +106,7 @@ export function ProfileForm({
       <label className="text-sm">
         Address line 2
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           value={address.line2}
           onChange={(event) => setAddress({ ...address, line2: event.target.value })}
         />
@@ -115,7 +115,7 @@ export function ProfileForm({
         <label className="text-sm">
           City
           <input
-            className="mt-1 h-11 w-full border border-ink/20 px-2"
+            className="mt-1 field w-full"
             value={address.city}
             onChange={(event) => setAddress({ ...address, city: event.target.value })}
           />
@@ -123,7 +123,7 @@ export function ProfileForm({
         <label className="text-sm">
           Postcode
           <input
-            className="mt-1 h-11 w-full border border-ink/20 px-2"
+            className="mt-1 field w-full"
             value={address.postcode}
             onChange={(event) => setAddress({ ...address, postcode: event.target.value })}
           />
@@ -131,7 +131,7 @@ export function ProfileForm({
         <label className="text-sm">
           Country
           <input
-            className="mt-1 h-11 w-full border border-ink/20 px-2"
+            className="mt-1 field w-full"
             value={address.country}
             onChange={(event) => setAddress({ ...address, country: event.target.value })}
           />
@@ -140,7 +140,7 @@ export function ProfileForm({
       <label className="text-sm">
         VAT number
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           value={vat}
           onChange={(event) => setVat(event.target.value)}
         />
@@ -149,7 +149,7 @@ export function ProfileForm({
       {ok ? <p className="text-sm text-ok">Saved.</p> : null}
       <button
         type="submit"
-        className="inline-flex h-11 items-center justify-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+        className="btn btn-primary"
       >
         Save profile
       </button>

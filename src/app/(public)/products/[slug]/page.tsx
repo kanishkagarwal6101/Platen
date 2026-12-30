@@ -33,14 +33,11 @@ export default async function ProductPage({
     <main
       id="main"
       tabIndex={-1}
-      className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8"
+      className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 pb-24 pt-12"
     >
       <header>
-        <p className="text-sm uppercase tracking-[0.16em] text-muted">
-          {division.name}
-        </p>
-        <h1 className="mt-2 text-3xl text-ink">{product.name}</h1>
-        <p className="mt-2 max-w-2xl text-muted">{division.description}</p>
+        <h1 className="text-5xl text-ink">{product.name}</h1>
+        <p className="mt-3 max-w-2xl text-lg text-muted">{division.description}</p>
       </header>
       <ProductConfigurator
         product={{

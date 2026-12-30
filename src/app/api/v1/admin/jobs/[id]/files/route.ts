@@ -60,19 +60,20 @@ export async function GET(
       .select("id, kind, filename, bytes, path")
       .eq("print_run_id", run.id);
 
-    const signed = [];
-    for (const file of files ?? []) {
-      const url = await supabase.storage
-        .from("production")
-        .createSignedUrl(file.path, 300);
-      signed.push({
-        id: file.id,
-        kind: file.kind,
-        filename: file.filename,
-        bytes: file.bytes,
-        url: url.data?.signedUrl ?? null,
-      });
-    }
+    const signed = await Promise.all(
+      (files ?? []).map(async (file) => {
+        const url = await supabase.storage
+          .from("production")
+          .createSignedUrl(file.path, 300);
+        return {
+          id: file.id,
+          kind: file.kind,
+          filename: file.filename,
+          bytes: file.bytes,
+          url: url.data?.signedUrl ?? null,
+        };
+      }),
+    );
 
     return NextResponse.json({
       filesStatus: job?.files_status ?? "locked",

@@ -43,7 +43,7 @@ export function LocalCsvPreview({ productSlug }: { productSlug: string }) {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-8">
-      <h1 className="text-3xl text-ink">CSV merge preview</h1>
+      <h1 className="text-4xl text-ink">CSV merge preview</h1>
       <p className="text-sm text-muted">
         Parse, map, and validate rows against the local draft. This does not create a
         proof or print files.

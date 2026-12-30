@@ -38,14 +38,14 @@ export function UserActions({
     <div className="flex flex-wrap gap-2">
       <button
         type="button"
-        className="h-11 border border-ink/20 px-3 text-sm"
+        className="btn btn-glass"
         onClick={() => void patch({ role: role === "admin" ? "customer" : "admin" })}
       >
         {role === "admin" ? "Make customer" : "Make admin"}
       </button>
       <button
         type="button"
-        className="h-11 border border-ink/20 px-3 text-sm"
+        className="btn btn-glass"
         onClick={() =>
           void patch({ status: status === "active" ? "disabled" : "active" })
         }

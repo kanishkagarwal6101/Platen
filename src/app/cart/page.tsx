@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ShellHeader } from "@/components/ui/shell-header";
 import { ConfigMissing } from "@/components/ui/config-missing";
-import { EmptyState } from "@/components/ui/empty-state";
+import { RemoveJobButton } from "@/components/cart/remove-job-button";
 import { formatMinor } from "@/core/money";
 import { requireUser } from "@/server/auth/session";
 import { getSupabasePublicConfig } from "@/server/env";
@@ -22,8 +22,10 @@ export default async function CartPage() {
   }
   const user = await requireUser();
   const accountId = await accountIdForUser(user.id);
-  const cart = accountId ? await loadDraftCart(accountId) : { order: null, jobs: [] };
-  const catalogue = await loadCatalogue();
+  const [cart, catalogue] = await Promise.all([
+    accountId ? loadDraftCart(accountId) : Promise.resolve({ order: null, jobs: [] }),
+    loadCatalogue(),
+  ]);
   const currency = cart.order?.currency ?? catalogue.settings.currency;
 
   return (
@@ -32,67 +34,101 @@ export default async function CartPage() {
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8"
+        className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pb-24 pt-12"
       >
-        <h1 className="text-3xl text-ink">Cart</h1>
+        <h1 className="text-5xl text-ink">Cart</h1>
         {cart.jobs.length === 0 ? (
-          <EmptyState
-            title="Cart is empty"
-            body="Configure a product, save the job, and create a proof."
-          />
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {cart.jobs.map((job) => (
-              <li key={job.id} className="border border-ink/15 bg-surface p-4">
-                <p className="text-ink">
-                  J{job.jobNo} · {job.productName} · qty {job.quantity}
-                </p>
-                <p className="text-sm text-muted">
-                  {job.artworkSource === "designer" ? "Designed in browser" : "Uploaded artwork"}
-                  {job.proofStatus ? ` · proof ${job.proofStatus}` : " · no proof yet"}
-                  {` · files ${job.filesStatus}`}
-                </p>
-                <p className="mt-2">{formatMinor(job.grossMinor, currency)}</p>
-                {job.payBlock ? <p className="mt-2 text-sm text-warn">{job.payBlock}</p> : null}
-                {job.artworkSource === "upload" && job.canPay ? (
-                  <p className="mt-2 text-sm text-muted">
-                    Uploaded artwork can be paid for before approval. Staff check the file, then you approve the proof.
-                  </p>
-                ) : null}
-                <div className="mt-3 flex gap-3 text-sm">
-                  <Link href={`/design/${job.id}`} className="text-accent">
-                    Edit
-                  </Link>
-                  {job.proofId ? (
-                    <Link href={`/proofs/${job.proofId}`} className="text-accent">
-                      Review proof
-                    </Link>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        {cart.jobs.length > 0 ? (
-          <div className="flex items-center justify-between">
-            <p>
-              Total{" "}
-              {formatMinor(
-                cart.jobs.reduce((sum, job) => sum + job.grossMinor, 0),
-                currency,
-              )}
-            </p>
-            <Link
-              href="/checkout"
-              className="inline-flex h-11 items-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
-            >
-              Checkout
+          <div className="glass flex flex-col items-start gap-5 p-6 sm:p-10">
+            <div>
+              <h2 className="text-2xl text-ink">Your cart is empty</h2>
+              <p className="mt-2 max-w-md text-muted">
+                Choose a product, design it, then save it here when you are ready to pay.
+              </p>
+            </div>
+            <Link href="/#products" className="btn btn-primary">
+              Browse products
             </Link>
           </div>
         ) : (
-          <Link href="/" className="text-accent">
-            Browse products
-          </Link>
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <ul className="flex flex-col gap-4">
+              {cart.jobs.map((job) => (
+                <li key={job.id} className="glass p-5 sm:p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-2xl text-ink">{job.productName}</h2>
+                      <p className="mt-1 text-sm text-muted">
+                        Quantity {job.quantity} ·{" "}
+                        {job.artworkSource === "designer" ? "Designed here" : "Uploaded artwork"}
+                      </p>
+                    </div>
+                    <p className="font-heading text-2xl text-ink">
+                      {formatMinor(job.grossMinor, currency)}
+                    </p>
+                  </div>
+                  <p
+                    className={`badge mt-4 ${job.proofStatus === "approved" ? "badge-ok" : "badge-warn"}`}
+                  >
+                    {job.proofStatus === "approved"
+                      ? "Artwork approved"
+                      : job.proofStatus
+                        ? "Waiting for your approval"
+                        : "Not approved yet"}
+                  </p>
+                  {job.payBlock ? (
+                    <p className="mt-3 text-sm text-warn">{job.payBlock}</p>
+                  ) : null}
+                  {job.artworkSource === "upload" && job.canPay ? (
+                    <p className="mt-3 text-sm text-muted">
+                      You can pay for uploaded artwork now. We check the file, then you
+                      approve the preview.
+                    </p>
+                  ) : null}
+                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                    {job.proofId && job.proofStatus !== "approved" ? (
+                      <Link href={`/proofs/${job.proofId}`} className="btn btn-primary">
+                        Review and approve
+                      </Link>
+                    ) : null}
+                    {job.proofId || job.canPay ? (
+                      <Link href={`/design/${job.id}`} className="btn btn-glass">
+                        Edit design
+                      </Link>
+                    ) : (
+                      <Link href={`/design/${job.id}`} className="btn btn-primary">
+                        Finish and approve
+                      </Link>
+                    )}
+                    {job.proofId && job.proofStatus === "approved" ? (
+                      <Link href={`/proofs/${job.proofId}`} className="btn btn-glass">
+                        View approved artwork
+                      </Link>
+                    ) : null}
+                    <RemoveJobButton jobId={job.id} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <aside className="glass p-5 sm:p-6 lg:sticky lg:top-28">
+              <h2 className="text-base text-muted">Total</h2>
+              <p className="mt-1 font-heading text-4xl text-ink">
+                {formatMinor(
+                  cart.jobs.reduce((sum, job) => sum + job.grossMinor, 0),
+                  currency,
+                )}
+              </p>
+              <p className="mt-1 text-sm text-muted">VAT included</p>
+              {cart.jobs.every((job) => job.canPay) ? (
+                <Link href="/checkout" className="btn btn-primary mt-5 min-h-12 w-full">
+                  Checkout
+                </Link>
+              ) : (
+                <p className="mt-5 border-t border-white/10 pt-4 text-sm text-warn">
+                  Approve the artwork for every item, then you can check out.
+                </p>
+              )}
+            </aside>
+          </div>
         )}
       </main>
     </>

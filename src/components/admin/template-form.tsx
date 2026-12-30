@@ -46,7 +46,7 @@ export function TemplateForm({
 
   return (
     <form
-      className="grid gap-3 border border-ink/15 bg-surface p-4"
+      className="grid gap-3 glass p-5 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
         void create();
@@ -60,7 +60,7 @@ export function TemplateForm({
       <label className="text-sm">
         Product
         <select
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           value={productId}
           onChange={(event) => setProductId(event.target.value)}
         >
@@ -74,7 +74,7 @@ export function TemplateForm({
       <label className="text-sm">
         Name
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -82,7 +82,7 @@ export function TemplateForm({
       <label className="text-sm">
         Group
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           value={groupName}
           onChange={(event) => setGroupName(event.target.value)}
         />
@@ -90,7 +90,7 @@ export function TemplateForm({
       <label className="text-sm">
         Design JSON
         <textarea
-          className="mt-1 min-h-40 w-full border border-ink/20 p-2 font-mono text-xs"
+          className="mt-1 min-h-40 w-full field font-mono text-xs"
           value={designJson}
           onChange={(event) => setDesignJson(event.target.value)}
         />
@@ -98,7 +98,7 @@ export function TemplateForm({
       {notice ? <p className="text-sm text-danger">{notice}</p> : null}
       <button
         type="submit"
-        className="inline-flex h-11 items-center justify-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+        className="btn btn-primary"
       >
         Create template
       </button>

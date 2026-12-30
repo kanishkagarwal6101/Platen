@@ -20,6 +20,8 @@ Apply migrations in filename order, then `supabase/seed.sql`:
 3. `supabase/migrations/20261230140000_phase5_checkout_lock.sql`
 4. `supabase/migrations/20261230160000_phase7_grants_reports.sql`
 5. `supabase/migrations/20261230180000_phase8_gallery_specs.sql`
+6. `supabase/migrations/20261230190000_inr_fallback.sql`
+7. `supabase/migrations/20261230200000_platen_brand.sql`
 
 ---
 
@@ -269,7 +271,7 @@ The pipeline unit. Stage lives here, not on the order (D-14).
 | `files_status` | `locked` \| `generating` \| `ready` \| `failed` |
 | `needs_staff_check` | True for uploads (D-2) |
 | `due_date` | Optional production date |
-| `archived_at` | Hides completed jobs from the active queue |
+| `archived_at` | Hides completed jobs from the active queue, and hides unpaid quotes removed from the cart (D-46) |
 | `created_at` | UTC |
 
 Indexes: `jobs(stage, created_at)`, `jobs(product_id)`. Size, material, and quantity freeze after payment. Only artwork can change. A CSV may be replaced only with the same number of rows. Completed jobs are retained and never deleted.

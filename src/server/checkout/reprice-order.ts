@@ -90,6 +90,7 @@ export async function repriceDraftOrder(
       "id, job_no, product_id, config, quantity, net_minor, vat_minor, gross_minor, artwork_source",
     )
     .eq("order_id", orderId)
+    .is("archived_at", null)
     .order("job_no");
   if (!jobs || jobs.length === 0) {
     throw new PipelineError(422, "EMPTY_CART", "Add a job before checkout.");

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { profileSchema, type Profile } from "@/lib/auth-schemas";
 import { getSupabasePublicConfig } from "@/server/env";
@@ -23,8 +25,16 @@ export class AuthRequiredError extends Error {
   }
 }
 
-async function loadSessionUser(): Promise<SessionUser | null> {
+const loadSessionUser = cache(async function loadSessionUser(): Promise<SessionUser | null> {
   if (!getSupabasePublicConfig()) {
+    return null;
+  }
+
+  const cookieStore = await cookies();
+  const hasSessionCookie = cookieStore
+    .getAll()
+    .some((cookie) => cookie.name.includes("-auth-token"));
+  if (!hasSessionCookie) {
     return null;
   }
 
@@ -56,7 +66,7 @@ async function loadSessionUser(): Promise<SessionUser | null> {
     email: typeof emailClaim === "string" ? emailClaim : undefined,
     profile: parsed.data,
   };
-}
+});
 
 export async function getOptionalUser(): Promise<SessionUser | null> {
   try {

@@ -57,11 +57,11 @@ export function AdminJobActions({
   }
 
   return (
-    <div className="flex flex-col gap-3 border border-ink/15 bg-surface p-4">
+    <div className="flex flex-col gap-3 glass p-5 sm:p-6">
       <button
         type="button"
         onClick={() => void issueProof()}
-        className="inline-flex h-11 items-center justify-center rounded-[3px] border border-ink/20 px-4 text-sm"
+        className="btn btn-glass"
       >
         Check upload and issue proof
       </button>
@@ -69,7 +69,7 @@ export function AdminJobActions({
         type="button"
         disabled={!nextStage || Boolean(blockedReason)}
         onClick={() => void advance()}
-        className="inline-flex h-11 items-center justify-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white disabled:opacity-50"
+        className="btn btn-primary"
       >
         {nextStage ? `Advance to ${nextStage}` : "No further stage"}
       </button>

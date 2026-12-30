@@ -53,7 +53,7 @@ export function ReorderButton({
         type="button"
         disabled={busy}
         onClick={() => void reorder()}
-        className="inline-flex h-11 items-center justify-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white disabled:opacity-50"
+        className="btn btn-primary"
       >
         {busy ? "Reordering…" : label}
       </button>

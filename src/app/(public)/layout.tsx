@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SiteFooter } from "@/components/ui/site-footer";
 import { ShellHeader } from "@/components/ui/shell-header";
 
 // Session links and missing-env auth screens must read runtime cookies and keys.
@@ -13,6 +14,7 @@ export default function PublicLayout({
     <>
       <ShellHeader />
       <div className="flex flex-1 flex-col">{children}</div>
+      <SiteFooter />
     </>
   );
 }

@@ -6,8 +6,8 @@ export function EmptyState({
   body: string;
 }) {
   return (
-    <section className="border border-ink/15 bg-surface p-6">
-      <h2 className="text-xl text-ink">{title}</h2>
+    <section className="glass p-6 sm:p-8">
+      <h2 className="text-2xl text-ink">{title}</h2>
       <p className="mt-2 text-muted">{body}</p>
     </section>
   );

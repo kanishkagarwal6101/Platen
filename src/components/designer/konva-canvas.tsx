@@ -43,7 +43,7 @@ export function KonvaCanvas({
   const wrapRef = useRef<HTMLDivElement>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const nodeRefs = useRef<Record<string, Konva.Rect | null>>({});
-  const [widthPx, setWidthPx] = useState(320);
+  const [room, setRoom] = useState({ widthPx: 320, heightPx: 320, touch: false });
 
   useEffect(() => {
     const node = wrapRef.current;
@@ -51,7 +51,14 @@ export function KonvaCanvas({
       return;
     }
     const observer = new ResizeObserver(() => {
-      setWidthPx(Math.max(280, node.clientWidth));
+      // Desktop fills the workspace pane. On phones the canvas takes at most half
+      // the screen, so the tools under it stay reachable.
+      const wide = window.matchMedia("(min-width: 1024px)").matches;
+      setRoom({
+        widthPx: node.clientWidth,
+        heightPx: wide ? node.clientHeight : window.innerHeight * 0.5,
+        touch: window.matchMedia("(pointer: coarse)").matches,
+      });
     });
     observer.observe(node);
     return () => observer.disconnect();
@@ -59,7 +66,8 @@ export function KonvaCanvas({
 
   const pageW = layout?.pageWidthMm ?? design.trim.w + config.print.bleedMm * 2;
   const pageH = layout?.pageHeightMm ?? design.trim.h + config.print.bleedMm * 2;
-  const pxPerMm = widthPx / pageW;
+  const pxPerMm = Math.max(0.1, Math.min(room.widthPx / pageW, room.heightPx / pageH));
+  const widthPx = pageW * pxPerMm;
   const heightPx = pageH * pxPerMm;
   const bleed = config.print.bleedMm;
   const safe = safeInsetRect(design.trim, config.print.safeMm);
@@ -84,7 +92,7 @@ export function KonvaCanvas({
   }
 
   return (
-    <div ref={wrapRef} className="w-full bg-base">
+    <div ref={wrapRef} className="grid min-w-0 place-items-center overflow-hidden lg:absolute lg:inset-4">
       <Stage
         width={widthPx}
         height={heightPx}
@@ -272,7 +280,7 @@ export function KonvaCanvas({
               "bottom-left",
               "bottom-right",
             ]}
-            anchorSize={widthPx < 768 ? 22 : 10}
+            anchorSize={room.touch ? 22 : 10}
             padding={4}
             boundBoxFunc={(oldBox, newBox) =>
               newBox.width < 16 || newBox.height < 16 ? oldBox : newBox
@@ -315,7 +323,7 @@ function AssetNode({
         y={item.yMm}
         width={item.wMm}
         height={item.hMm}
-        fill="#eef0ef"
+        fill="#1a1f26"
         stroke="#566063"
         strokeWidth={0.2}
       />

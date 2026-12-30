@@ -19,8 +19,8 @@ export default async function AccountProofsPage() {
   if (proofs.pending.length === 0 && proofs.history.length === 0) {
     return (
       <EmptyState
-        title="No proofs waiting"
-        body="When a proof is ready, it will show here with its version and whether it still needs a decision."
+        title="Nothing waiting for approval"
+        body="When a preview is ready, it will show here with its version."
       />
     );
   }
@@ -29,11 +29,11 @@ export default async function AccountProofsPage() {
       <section>
         <h2 className="text-xl text-ink">Needs a decision</h2>
         {proofs.pending.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No proofs are waiting.</p>
+          <p className="mt-2 text-sm text-muted">No previews are waiting.</p>
         ) : (
           <ul className="mt-3 flex flex-col gap-3">
             {proofs.pending.map((proof) => (
-              <li key={proof.id} className="border border-ink/15 bg-surface p-4">
+              <li key={proof.id} className="glass p-5 sm:p-6">
                 <Link href={`/proofs/${proof.id}`} className="text-ink">
                   Version {proof.version} · {proof.status}
                 </Link>
@@ -46,7 +46,7 @@ export default async function AccountProofsPage() {
         <h2 className="text-xl text-ink">Version history</h2>
         <ul className="mt-3 flex flex-col gap-3">
           {proofs.history.map((proof) => (
-            <li key={proof.id} className="border border-ink/15 bg-surface p-4">
+            <li key={proof.id} className="glass p-5 sm:p-6">
               <Link href={`/proofs/${proof.id}`} className="text-ink">
                 Version {proof.version} · {proof.status}
               </Link>

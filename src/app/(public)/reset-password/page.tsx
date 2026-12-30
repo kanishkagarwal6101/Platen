@@ -18,10 +18,10 @@ export default async function ResetPasswordPage() {
     <main
       id="main"
       tabIndex={-1}
-      className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-10"
+      className="glass mx-auto my-12 flex w-[calc(100%-2rem)] max-w-md flex-col gap-6 p-6 sm:my-20 sm:p-9"
     >
       <div>
-        <h1 className="text-3xl text-ink">Reset password</h1>
+        <h1 className="text-4xl text-ink">Reset password</h1>
         <p className="mt-2 text-muted">
           {user
             ? "Choose a new password of at least 10 characters."
@@ -56,7 +56,7 @@ export default async function ResetPasswordPage() {
         />
       )}
       <p className="text-sm text-muted">
-        <Link href="/login" className="text-ink underline">
+        <Link href="/login" className="text-accent hover:underline">
           Back to sign in
         </Link>
       </p>

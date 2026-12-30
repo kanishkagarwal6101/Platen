@@ -41,11 +41,11 @@ export async function createProofVersion(args: {
   const { data: job, error } = await supabase
     .from("jobs")
     .select(
-      "id, order_id, product_id, config, artwork_source, working_design, stage, needs_staff_check",
+      "id, order_id, product_id, config, artwork_source, working_design, stage, needs_staff_check, archived_at",
     )
     .eq("id", args.jobId)
     .maybeSingle();
-  if (error || !job) {
+  if (error || !job || job.archived_at) {
     throw new PipelineError(404, "NOT_FOUND", "Not found.");
   }
   const record = job as JobRecord;

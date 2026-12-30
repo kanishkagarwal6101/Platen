@@ -27,7 +27,7 @@ export default async function AdminGalleryPage() {
   return (
     <ul className="flex flex-col gap-3">
       {items.map((item) => (
-        <li key={item.id} className="border border-ink/15 bg-surface p-4">
+        <li key={item.id} className="glass p-5 sm:p-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={galleryImageSrc(item.image_path)}

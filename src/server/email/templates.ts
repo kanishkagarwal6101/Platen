@@ -9,7 +9,7 @@ export type NotifyTemplate =
   | "print_run_failed";
 
 export const NOTIFY_SUBJECTS: Record<NotifyTemplate, string> = {
-  order_paid: "Your Digital Heroes order is paid",
+  order_paid: "Your Platen order is paid",
   new_order: "New paid order",
   proof_ready: "A proof is ready for approval",
   proof_approved: "Proof approved",
@@ -48,7 +48,7 @@ export function renderNotifyEmail(input: NotifyEmailInput): {
     input.actionHref && input.actionLabel
       ? `${input.actionLabel}: ${input.actionHref}`
       : "";
-  const text = [input.text.trim(), action, "Digital Heroes — sign in to continue."]
+  const text = [input.text.trim(), action, "Platen — sign in to continue."]
     .filter((line) => line.length > 0)
     .join("\n\n");
 
@@ -75,7 +75,7 @@ export function renderNotifyEmail(input: NotifyEmailInput): {
           <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid #16191A26;">
             <tr>
               <td style="padding:20px 24px;border-bottom:1px solid #16191A26;">
-                <p style="margin:0;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#566063;">Digital Heroes</p>
+                <p style="margin:0;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#566063;">Platen</p>
                 <h1 style="margin:8px 0 0;font-size:22px;font-weight:500;color:#16191A;">${escapeHtml(subject)}</h1>
               </td>
             </tr>

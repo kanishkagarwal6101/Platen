@@ -23,15 +23,16 @@ export default async function AccountHomePage() {
   const { home, profile } = loaded.data;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-5">
       {home.pendingProofs.length > 0 ? (
-        <section className="border border-ink/15 bg-surface p-6">
-          <h2 className="text-xl text-ink">Proofs waiting for you</h2>
+        <section className="glass p-6">
+          <h2 className="text-2xl text-ink">Previews waiting for you</h2>
           <ul className="mt-3 grid gap-2">
             {home.pendingProofs.map((proof) => (
               <li key={proof.id}>
-                <Link href={`/proofs/${proof.id}`} className="text-accent">
-                  Version {proof.version} needs a decision
+                <Link href={`/proofs/${proof.id}`} className="btn btn-primary">
+                  Review version {proof.version}
                 </Link>
               </li>
             ))}
@@ -39,18 +40,18 @@ export default async function AccountHomePage() {
         </section>
       ) : (
         <EmptyState
-          title="Nothing waiting on a proof"
-          body="When a proof is ready, it appears here first."
+          title="Nothing waiting for approval"
+          body="When a preview is ready, it appears here first."
         />
       )}
 
-      <section className="border border-ink/15 bg-surface p-6">
-        <h2 className="text-xl text-ink">Jobs in progress</h2>
+      <section className="glass p-6">
+        <h2 className="text-2xl text-ink">Jobs in progress</h2>
         {home.jobsInProgress.length === 0 ? (
           <p className="mt-2 text-sm text-muted">
             Paid jobs that are not complete show here.{" "}
             <Link href="/" className="text-accent">
-              Configure a product
+              Choose a product
             </Link>
           </p>
         ) : (
@@ -58,8 +59,8 @@ export default async function AccountHomePage() {
             {home.jobsInProgress.map((job) =>
               isJobStage(job.stage) ? (
                 <li key={job.id} className="grid gap-2">
-                  <Link href={`/orders/${job.order_id}`} className="text-ink">
-                    J{job.job_no} · {job.stage} · files {job.files_status}
+                  <Link href={`/orders/${job.order_id}`} className="text-accent">
+                    View order
                   </Link>
                   <StageTracker stage={job.stage} />
                 </li>
@@ -69,8 +70,10 @@ export default async function AccountHomePage() {
         )}
       </section>
 
-      <section className="border border-ink/15 bg-surface p-6">
-        <h2 className="text-xl text-ink">Profile</h2>
+      </div>
+
+      <section className="glass p-6">
+        <h2 className="text-2xl text-ink">Profile</h2>
         <dl className="mt-3 grid gap-2 text-sm">
           <div className="flex justify-between gap-4">
             <dt className="text-muted">Name</dt>
@@ -93,7 +96,7 @@ export default async function AccountHomePage() {
             <dd>{user.profile.created_at.slice(0, 10)}</dd>
           </div>
         </dl>
-        <Link href="/account/settings" className="mt-3 inline-block text-accent">
+        <Link href="/account/settings" className="btn btn-glass mt-5">
           Edit profile
         </Link>
       </section>

@@ -59,6 +59,9 @@ function emptyDesign(job: JobConfig, product: ProductView): Design {
   };
 }
 
+const SAVED_NOTICE =
+  "Saved to your cart. Next, get your approval preview and check it before you pay.";
+
 function bootDesigner(args: {
   product: ProductView;
   job: JobConfig;
@@ -85,7 +88,11 @@ function bootDesigner(args: {
       placeholders: {},
       templateId: null,
       artworkSource: "designer",
-      notice: null,
+      notice:
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("saved") === "1"
+          ? SAVED_NOTICE
+          : null,
       panel: "tools",
     };
   }
@@ -173,6 +180,7 @@ export function DesignerApp({
   const [future, setFuture] = useState<Design[]>([]);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [notice, setNotice] = useState<string | null>(boot.notice);
+  const [saving, setSaving] = useState(false);
   const [panel, setPanel] = useState<Panel>(boot.panel);
   const [assets, setAssets] = useState<Record<string, AssetPreview>>({});
   const [artworkSource, setArtworkSource] = useState<"designer" | "upload">(
@@ -416,6 +424,22 @@ export function DesignerApp({
   });
 
   async function persistJob(): Promise<boolean> {
+    // A save takes a few seconds; a second click would add a second cart item.
+    if (saving) {
+      return false;
+    }
+    setSaving(true);
+    try {
+      return await saveJob();
+    } catch {
+      setNotice("Could not save. Check your connection and try again.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveJob(): Promise<boolean> {
     if (!signedIn) {
       const next = `/design/draft?product=${encodeURIComponent(product.slug)}`;
       router.push(`/signup?next=${encodeURIComponent(next)}`);
@@ -461,16 +485,16 @@ export function DesignerApp({
     }
     if (!jobId && typeof body === "object" && body !== null && "jobId" in body) {
       const id = (body as { jobId: string }).jobId;
-      router.push(`/design/${id}`);
+      router.push(`/design/${id}?saved=1`);
       return true;
     }
-    setNotice("Saved to your account.");
+    setNotice(SAVED_NOTICE);
     return true;
   }
 
   async function createProof() {
     if (!jobId) {
-      setNotice("Save the job before creating a proof.");
+      setNotice("Save the job before asking for an approval preview.");
       return;
     }
     const saved = await persistJob();
@@ -486,7 +510,7 @@ export function DesignerApp({
         "error" in body &&
         typeof (body as { error?: { message?: string } }).error?.message === "string"
           ? (body as { error: { message: string } }).error.message
-          : "Could not create the proof.";
+          : "Could not create the approval preview.";
       setNotice(message);
       return;
     }
@@ -640,12 +664,62 @@ export function DesignerApp({
     return <p className="px-4 py-10 text-muted">Loading fonts…</p>;
   }
 
+  // One definition per panel: desktop shows them side by side, phones one at a time.
+  const tools = (
+    <ToolButtons
+      onAddText={addText}
+      onAddShape={addShape}
+      onUndo={undo}
+      onRedo={redo}
+      onDuplicate={duplicateSelected}
+      onDelete={deleteSelected}
+    />
+  );
+  const properties = (
+    <Properties
+      selected={selected}
+      mono={product.config.print.colourMode === "mono"}
+      variableData={product.config.variableData}
+      onChange={replaceElement}
+    />
+  );
+  const layers = (
+    <div>
+      <LayerList design={design} selectedId={selectedId} onSelect={setSelectedId} />
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" className="btn btn-glass px-3" onClick={() => moveLayer(1)}>
+          Forward
+        </button>
+        <button type="button" className="btn btn-glass px-3" onClick={() => moveLayer(-1)}>
+          Back
+        </button>
+      </div>
+    </div>
+  );
+  const templateList = (
+    <TemplateList
+      templates={templates}
+      templateId={templateId}
+      onApply={applyChosenTemplate}
+    />
+  );
+  const readiness = <ScorePanel score={score} onSelect={setSelectedId} />;
+  const upload = <UploadPanel signedIn={signedIn} note={uploadNote} onUpload={onUpload} />;
+  const csv = product.config.variableData ? (
+    <CsvPanel
+      design={design}
+      productSlug={product.slug}
+      jobId={jobId}
+      signedIn={signedIn}
+      supabaseConfigured={supabaseConfigured}
+    />
+  ) : null;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-base">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/15 bg-surface px-4 py-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+      <header className="glass flex flex-wrap items-center justify-between gap-3 px-5 py-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.16em] text-muted">Designer</p>
-          <h1 className="text-xl text-ink">{product.name}</h1>
+          <h1 className="text-2xl text-ink">{product.name}</h1>
           <p className="text-sm text-muted">
             {job.widthMm} × {job.heightMm} mm · {saveLabel}
           </p>
@@ -653,36 +727,44 @@ export function DesignerApp({
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/products/${product.slug}`}
-            className="inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-3 text-sm"
+            className="btn btn-glass"
           >
             Size and price
           </Link>
           <button
             type="button"
-            className="inline-flex h-11 items-center rounded-[3px] bg-accent px-3 text-sm font-medium text-white"
+            className={jobId ? "btn btn-glass" : "btn btn-primary"}
+            disabled={saving}
             onClick={() => void persistJob()}
           >
-            {signedIn ? "Save job" : "Sign up to save"}
+            {saving
+              ? "Saving…"
+              : !signedIn
+                ? "Sign up to save"
+                : jobId
+                  ? "Save changes"
+                  : "Save to cart"}
           </button>
           <Link
             href={`/proofs/preview?product=${encodeURIComponent(product.slug)}`}
-            className="inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-3 text-sm"
+            className="btn btn-glass"
           >
-            Preview proof
+            Preview artwork
           </Link>
           {jobId ? (
             <button
               type="button"
-              className="inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-3 text-sm"
+              className="btn btn-primary"
+              disabled={saving}
               onClick={() => void createProof()}
             >
-              Create proof
+              Get approval preview
             </button>
           ) : null}
           {signedIn ? (
             <Link
               href="/cart"
-              className="inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-3 text-sm"
+              className="btn btn-glass"
             >
               Cart
             </Link>
@@ -691,22 +773,21 @@ export function DesignerApp({
       </header>
 
       {notice ? (
-        <p className="border-b border-ink/15 bg-surface px-4 py-2 text-sm text-ink">
+        <p role="status" className="glass px-5 py-3 text-sm text-ink">
           {notice}
         </p>
       ) : null}
 
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[16rem_minmax(0,1fr)_18rem]">
-        <aside className="hidden border-r border-ink/15 bg-surface p-3 lg:block">
-          <LayerList
-            design={design}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-          />
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[17rem_minmax(0,1fr)_18rem]">
+        <aside className="glass hidden min-h-0 flex-col gap-6 overflow-y-auto p-4 lg:flex">
+          {tools}
+          {templateList}
+          {upload}
+          {csv}
         </aside>
 
-        <section className="flex min-h-0 flex-col">
-          <div className="flex-1 overflow-auto p-3">
+        <section className="flex min-h-0 min-w-0 flex-col gap-3">
+          <div className="glass relative min-h-0 p-3 lg:flex-1">
             <KonvaCanvas
               design={design}
               layout={layoutResult?.ok ? layoutResult.layout : null}
@@ -716,144 +797,55 @@ export function DesignerApp({
               onSelect={setSelectedId}
               onChangeElement={replaceElement}
             />
-            {layoutResult && !layoutResult.ok ? (
-              <p className="mt-2 text-sm text-danger">
-                {layoutResult.issues[0]?.message}
-              </p>
-            ) : null}
           </div>
-          <nav className="flex gap-2 overflow-x-auto border-t border-ink/15 bg-surface p-2 lg:hidden">
+          {layoutResult && !layoutResult.ok ? (
+            <p className="glass px-4 py-3 text-sm text-danger" role="alert">
+              {layoutResult.issues[0]?.message}
+            </p>
+          ) : null}
+          <nav
+            aria-label="Design panels"
+            className="glass scroll-quiet flex gap-1 overflow-x-auto p-1.5 lg:hidden"
+          >
             {(
               [
-                ["tools", "Tools"],
+                ["tools", "Add"],
                 ["props", "Edit"],
-                ["layers", "Layers"],
                 ["templates", "Templates"],
-                ["score", "Score"],
                 ["upload", "Upload"],
-                ["csv", "CSV"],
+                ["layers", "Layers"],
+                ["score", "Print check"],
+                ["csv", "Names list"],
               ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={`h-11 shrink-0 rounded-[3px] border px-3 text-sm ${
-                  panel === id ? "border-accent text-accent" : "border-ink/20"
-                }`}
-                onClick={() => setPanel(id)}
-              >
-                {label}
-              </button>
-            ))}
+            )
+              .filter(([id]) => id !== "csv" || product.config.variableData)
+              .map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={panel === id}
+                  className="tab min-h-11"
+                  onClick={() => setPanel(id)}
+                >
+                  {label}
+                </button>
+              ))}
           </nav>
-          <div className="border-t border-ink/15 bg-surface p-3 lg:hidden">
-            {panel === "tools" ? (
-              <ToolButtons
-                onAddText={addText}
-                onAddShape={addShape}
-                onUndo={undo}
-                onRedo={redo}
-                onDuplicate={duplicateSelected}
-                onDelete={deleteSelected}
-              />
-            ) : null}
-            {panel === "props" ? (
-              <Properties
-                selected={selected}
-                mono={product.config.print.colourMode === "mono"}
-                variableData={product.config.variableData}
-                onChange={replaceElement}
-              />
-            ) : null}
-            {panel === "layers" ? (
-              <LayerList
-                design={design}
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-              />
-            ) : null}
-            {panel === "templates" ? (
-              <TemplateList
-                templates={templates}
-                templateId={templateId}
-                onApply={applyChosenTemplate}
-              />
-            ) : null}
-            {panel === "score" ? (
-              <ScorePanel score={score} onSelect={setSelectedId} />
-            ) : null}
-            {panel === "upload" ? (
-              <UploadPanel
-                signedIn={signedIn}
-                note={uploadNote}
-                onUpload={onUpload}
-              />
-            ) : null}
-            {panel === "csv" && product.config.variableData ? (
-              <CsvPanel
-                design={design}
-                productSlug={product.slug}
-                jobId={jobId}
-                signedIn={signedIn}
-                supabaseConfigured={supabaseConfigured}
-              />
-            ) : null}
+          <div className="glass p-4 lg:hidden">
+            {panel === "tools" ? tools : null}
+            {panel === "props" ? properties : null}
+            {panel === "layers" ? layers : null}
+            {panel === "templates" ? templateList : null}
+            {panel === "score" ? readiness : null}
+            {panel === "upload" ? upload : null}
+            {panel === "csv" ? csv : null}
           </div>
         </section>
 
-        <aside className="hidden border-l border-ink/15 bg-surface p-3 lg:block">
-          <ToolButtons
-            onAddText={addText}
-            onAddShape={addShape}
-            onUndo={undo}
-            onRedo={redo}
-            onDuplicate={duplicateSelected}
-            onDelete={deleteSelected}
-          />
-          <div className="mt-4">
-            <Properties
-              selected={selected}
-              mono={product.config.print.colourMode === "mono"}
-              variableData={product.config.variableData}
-              onChange={replaceElement}
-            />
-          </div>
-          <div className="mt-4 flex gap-2">
-            <button type="button" className="h-11 flex-1 border border-ink/20 text-sm" onClick={() => moveLayer(1)}>
-              Bring forward
-            </button>
-            <button type="button" className="h-11 flex-1 border border-ink/20 text-sm" onClick={() => moveLayer(-1)}>
-              Send back
-            </button>
-          </div>
-          <div className="mt-4">
-            <TemplateList
-              templates={templates}
-              templateId={templateId}
-              onApply={applyChosenTemplate}
-            />
-          </div>
-          <div className="mt-4">
-            <ScorePanel score={score} onSelect={setSelectedId} />
-          </div>
-          <div className="mt-4">
-            <UploadPanel
-              signedIn={signedIn}
-              note={uploadNote}
-              onUpload={onUpload}
-            />
-          </div>
-          {product.config.variableData ? (
-            <div className="mt-4">
-              <CsvPanel
-                design={design}
-                productSlug={product.slug}
-                jobId={jobId}
-                signedIn={signedIn}
-                supabaseConfigured={supabaseConfigured}
-              />
-            </div>
-          ) : null}
+        <aside className="glass hidden min-h-0 flex-col gap-6 overflow-y-auto p-4 lg:flex">
+          {readiness}
+          {properties}
+          {layers}
         </aside>
       </div>
     </div>
@@ -877,22 +869,22 @@ function ToolButtons({
 }) {
   return (
     <div className="grid grid-cols-2 gap-2">
-      <button type="button" className="h-11 border border-ink/20 text-sm" onClick={onAddText}>
+      <button type="button" className="btn btn-glass" onClick={onAddText}>
         Add text
       </button>
-      <button type="button" className="h-11 border border-ink/20 text-sm" onClick={onAddShape}>
+      <button type="button" className="btn btn-glass" onClick={onAddShape}>
         Add shape
       </button>
-      <button type="button" className="h-11 border border-ink/20 text-sm" onClick={onUndo}>
+      <button type="button" className="btn btn-glass" onClick={onUndo}>
         Undo
       </button>
-      <button type="button" className="h-11 border border-ink/20 text-sm" onClick={onRedo}>
+      <button type="button" className="btn btn-glass" onClick={onRedo}>
         Redo
       </button>
-      <button type="button" className="h-11 border border-ink/20 text-sm" onClick={onDuplicate}>
+      <button type="button" className="btn btn-glass" onClick={onDuplicate}>
         Duplicate
       </button>
-      <button type="button" className="h-11 border border-ink/20 text-sm" onClick={onDelete}>
+      <button type="button" className="btn btn-glass" onClick={onDelete}>
         Delete
       </button>
     </div>
@@ -910,15 +902,14 @@ function LayerList({
 }) {
   return (
     <div>
-      <h2 className="text-sm text-muted">Layers</h2>
+      <h2 className="text-lg text-ink">Layers</h2>
       <ul className="mt-2 grid gap-1">
         {[...design.elements].reverse().map((element) => (
           <li key={element.id}>
             <button
               type="button"
-              className={`flex h-11 w-full items-center rounded-[3px] border px-3 text-left text-sm ${
-                selectedId === element.id ? "border-accent" : "border-ink/15"
-              }`}
+              aria-pressed={selectedId === element.id}
+              className="choice w-full text-left"
               onClick={() => onSelect(element.id)}
             >
               {element.name}
@@ -941,15 +932,14 @@ function TemplateList({
 }) {
   return (
     <div>
-      <h2 className="text-sm text-muted">Templates</h2>
+      <h2 className="text-lg text-ink">Templates</h2>
       <div className="mt-2 grid gap-2">
         {templates.map((template) => (
           <button
             key={template.id}
             type="button"
-            className={`h-11 rounded-[3px] border px-3 text-left text-sm ${
-              templateId === template.id ? "border-accent" : "border-ink/20"
-            }`}
+            aria-pressed={templateId === template.id}
+            className="choice text-left"
             onClick={() => onApply(template.id)}
           >
             {template.name}
@@ -976,13 +966,13 @@ function Properties({
   }
   return (
     <div className="grid gap-3">
-      <h2 className="text-sm text-muted">Properties</h2>
+      <h2 className="text-lg text-ink">Properties</h2>
       {selected.type === "text" ? (
         <>
           <label className="text-sm text-muted">
             Text
             <textarea
-              className="mt-1 min-h-20 w-full rounded-[3px] border border-ink/20 p-2 text-ink"
+              className="mt-1 min-h-20 w-full field"
               value={selected.text}
               onChange={(event) =>
                 onChange({ ...selected, text: event.target.value })
@@ -993,7 +983,7 @@ function Properties({
             <label className="text-sm text-muted">
               CSV field
               <input
-                className="mt-1 h-11 w-full rounded-[3px] border border-ink/20 px-2 text-ink"
+                className="mt-1 field w-full"
                 value={selected.field ?? ""}
                 placeholder="number"
                 onChange={(event) => {
@@ -1009,7 +999,7 @@ function Properties({
           <label className="text-sm text-muted">
             Font
             <select
-              className="mt-1 h-11 w-full rounded-[3px] border border-ink/20 px-2"
+              className="mt-1 field w-full"
               value={selected.fontId}
               onChange={(event) =>
                 onChange({ ...selected, fontId: event.target.value })
@@ -1025,7 +1015,7 @@ function Properties({
           <label className="text-sm text-muted">
             Align
             <select
-              className="mt-1 h-11 w-full rounded-[3px] border border-ink/20 px-2"
+              className="mt-1 field w-full"
               value={selected.align}
               onChange={(event) =>
                 onChange({
@@ -1046,7 +1036,7 @@ function Properties({
           Colour
           <input
             type="color"
-            className="mt-1 h-11 w-full"
+            className="field mt-1 h-11 w-full p-1"
             disabled={mono}
             value={mono ? "#000000" : selected.colour}
             onChange={(event) =>
@@ -1084,13 +1074,13 @@ function ScorePanel({
   }
   return (
     <div>
-      <h2 className="text-sm text-muted">Print readiness</h2>
+      <h2 className="text-lg text-ink">Print readiness</h2>
       <p className="mt-1 text-2xl text-ink">{score.score} / 100</p>
       <ul className="mt-2 grid gap-2">
         {[...score.blockers, ...score.deductions].map((item, index) => (
           <li key={`${item.code}-${index}`} className="text-sm">
             <p className={item.blocker ? "text-danger" : "text-warn"}>
-              {item.blocker ? "Blocks proof: " : `−${item.points}: `}
+              {item.blocker ? "Fix before printing: " : `−${item.points}: `}
               {item.message}
             </p>
             {item.elementId ? (
@@ -1120,7 +1110,7 @@ function UploadPanel({
 }) {
   return (
     <div className="grid gap-3">
-      <h2 className="text-sm text-muted">Upload</h2>
+      <h2 className="text-lg text-ink">Upload</h2>
       <p className="text-sm text-muted">
         Logos: PNG, JPG, SVG. Artwork: PDF, SVG, AI, PNG, up to 25 MB.
         {signedIn ? "" : " Uploading needs an account."}

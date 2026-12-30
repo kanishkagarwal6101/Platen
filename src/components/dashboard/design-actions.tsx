@@ -40,7 +40,7 @@ export function DesignActions({
       <label className="text-sm">
         Name
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           value={value}
           onChange={(event) => setValue(event.target.value)}
         />
@@ -49,14 +49,14 @@ export function DesignActions({
         <button
           type="button"
           onClick={() => void rename()}
-          className="h-11 border border-ink/20 px-4 text-sm"
+          className="btn btn-glass"
         >
           Rename
         </button>
         <button
           type="button"
           onClick={() => void remove()}
-          className="h-11 border border-ink/20 px-4 text-sm"
+          className="btn btn-glass"
         >
           Delete
         </button>

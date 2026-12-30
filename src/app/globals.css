@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --base: #eef0ef;
-  --surface: #ffffff;
-  --ink: #16191a;
-  --muted: #566063;
-  --accent: #bf3608;
-  --ok: #1f6b4a;
-  --warn: #8a5a00;
-  --danger: #b3261e;
-  --radius: 3px;
+  --base: #0a0c1b;
+  --surface: rgb(255 255 255 / 0.06);
+  --ink: #f6f7fb;
+  --muted: #c3c9da;
+  --accent: #8adcff;
+  --ok: #6fe3b4;
+  --warn: #ffd07a;
+  --danger: #ff9a9a;
+  --radius: 14px;
 }
 
 @theme inline {
@@ -26,55 +26,322 @@
   --radius-sm: var(--radius);
 }
 
-html,
-body {
-  min-height: 100%;
+@layer base {
+  html,
+  body {
+    min-height: 100%;
+  }
+
+  html {
+    color-scheme: dark;
+    background: var(--base);
+  }
+
+  body {
+    color: var(--ink);
+    font-family: var(--font-ibm-plex-sans), "IBM Plex Sans", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Coloured light for the glass to refract. Gradients only: no filters, no
+     animation, so scrolling stays cheap on phones. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60vmax 52vmax at 92% -8%, rgb(255 45 140 / 0.5), transparent 70%),
+      radial-gradient(62vmax 56vmax at -4% 2%, rgb(10 140 255 / 0.55), transparent 70%),
+      radial-gradient(56vmax 46vmax at 50% 48%, rgb(104 74 255 / 0.32), transparent 72%),
+      radial-gradient(54vmax 44vmax at 104% 96%, rgb(255 140 40 / 0.4), transparent 70%),
+      radial-gradient(58vmax 48vmax at 4% 108%, rgb(0 205 215 / 0.42), transparent 70%),
+      var(--base);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-jost), Jost, sans-serif;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea {
+    transition:
+      color 180ms ease-out,
+      border-color 180ms ease-out,
+      background-color 180ms ease-out,
+      box-shadow 180ms ease-out,
+      transform 180ms ease-out,
+      opacity 180ms ease-out;
+  }
+
+  button:not(:disabled),
+  select,
+  label:has(input[type="radio"]),
+  label:has(input[type="checkbox"]) {
+    cursor: pointer;
+  }
+
+  input[type="radio"],
+  input[type="checkbox"] {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+  }
+
+  input[type="range"] {
+    accent-color: var(--accent);
+  }
+
+  input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    height: 2.5rem;
+    padding: 0 1rem;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.1);
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  option {
+    background: #141722;
+    color: var(--ink);
+  }
 }
 
-body {
-  background: var(--base);
-  color: var(--ink);
-  font-family: var(--font-ibm-plex-sans), "IBM Plex Sans", sans-serif;
-  font-variant-numeric: tabular-nums;
-}
+@layer components {
+  .glass {
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 24px;
+    background: linear-gradient(
+      155deg,
+      rgb(255 255 255 / 0.13),
+      rgb(255 255 255 / 0.05) 45%,
+      rgb(255 255 255 / 0.07)
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.24),
+      0 24px 56px -28px rgb(0 0 0 / 0.7);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+  }
 
-h1,
-h2,
-h3 {
-  font-family: var(--font-jost), Jost, sans-serif;
-}
+  /* Bars and captions that sit over moving content need a darker tint so text
+     keeps its contrast whatever passes underneath. */
+  .glass-dark {
+    background: linear-gradient(155deg, rgb(34 38 66 / 0.74), rgb(16 18 38 / 0.62));
+  }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  /* Nested groups inside a panel. No second blur: it costs and adds nothing. */
+  .well {
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 16px;
+    background: rgb(5 7 14 / 0.32);
+  }
+
+  .btn {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0 1.25rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 0.9375rem;
+    white-space: nowrap;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #ffffff, #d5ecfa);
+    color: #0a0d18;
+    font-weight: 700;
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 10px 30px -10px rgb(100 200 255 / 0.65);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 14px 38px -8px rgb(100 200 255 / 0.9);
+  }
+
+  .btn-glass {
+    border-color: rgb(255 255 255 / 0.18);
+    background: rgb(255 255 255 / 0.08);
+    color: var(--ink);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  }
+
+  .btn-glass:hover:not(:disabled) {
+    border-color: rgb(255 255 255 / 0.34);
+    background: rgb(255 255 255 / 0.15);
+  }
+
+  .field {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 14px;
+    background: rgb(5 7 14 / 0.42);
+    color: var(--ink);
+    font-size: 1rem;
+    box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.25);
+  }
+
+  .field:hover {
+    border-color: rgb(255 255 255 / 0.32);
+  }
+
+  .field:focus {
+    border-color: var(--accent);
+    outline: 2px solid rgb(138 220 255 / 0.35);
+    outline-offset: 0;
+  }
+
+  .field[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
+
+  /* Radio cards: the whole row shows the choice, the radio stays for status. */
+  .choice {
+    display: flex;
+    min-height: 3rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 16px;
+    background: rgb(255 255 255 / 0.05);
+    font-size: 0.9375rem;
+  }
+
+  .choice:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+
+  .choice:has(input:checked),
+  .choice[aria-pressed="true"] {
+    border-color: rgb(138 220 255 / 0.75);
+    background: rgb(90 190 255 / 0.16);
+  }
+
+  .choice:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .tab {
+    display: inline-flex;
+    min-height: 2.5rem;
+    flex-shrink: 0;
+    align-items: center;
+    padding: 0 1rem;
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 0.9375rem;
+    white-space: nowrap;
+  }
+
+  .tab:hover {
+    background: rgb(255 255 255 / 0.08);
+    color: var(--ink);
+  }
+
+  .tab[aria-current="page"],
+  .tab[aria-pressed="true"] {
+    background: rgb(255 255 255 / 0.16);
+    color: var(--ink);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.7rem;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.08);
+    font-size: 0.8125rem;
+  }
+
+  .badge-ok {
+    border-color: rgb(111 227 180 / 0.4);
+    background: rgb(111 227 180 / 0.12);
+    color: var(--ok);
+  }
+
+  .badge-warn {
+    border-color: rgb(255 208 122 / 0.4);
+    background: rgb(255 208 122 / 0.12);
+    color: var(--warn);
+  }
+
+  .scroll-quiet {
+    scrollbar-width: none;
+  }
+
+  .scroll-quiet::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lift {
+    transition: transform 220ms ease-out, border-color 220ms ease-out;
+  }
+
+  .lift:hover {
+    transform: translateY(-4px);
+    border-color: rgb(255 255 255 / 0.32);
+  }
+
+  .lift .art {
+    transition: transform 240ms ease-out;
+  }
+
+  .lift:hover .art {
+    transform: scale(1.04);
+  }
 }
 
 .skip-link {
   position: absolute;
   left: 0.75rem;
-  top: -3rem;
-  z-index: 50;
-  background: var(--surface);
+  top: -4rem;
+  z-index: 60;
+  background: #141722;
   color: var(--ink);
-  border: 1px solid var(--ink);
-  padding: 0.5rem 0.75rem;
-  transition: top 200ms ease-out;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
 }
 
 .skip-link:focus {
   top: 0.75rem;
-}
-
-a,
-button,
-input,
-select,
-textarea {
-  transition:
-    color 200ms ease-out,
-    border-color 200ms ease-out,
-    background-color 200ms ease-out,
-    opacity 200ms ease-out;
 }
 
 .setup-sheet line,
@@ -98,9 +365,13 @@ textarea {
 
 .approval-stamp {
   display: inline-block;
-  border: 2px solid var(--ok);
+  align-self: center;
+  border: 3px solid var(--ok);
+  border-radius: 14px;
   color: var(--ok);
-  padding: 0.75rem 1rem;
+  font-family: var(--font-jost), Jost, sans-serif;
+  font-size: 1.5rem;
+  padding: 0.75rem 1.5rem;
   transform: rotate(-6deg);
   animation: stamp-in 250ms ease-out;
 }
@@ -129,5 +400,19 @@ textarea {
   .approval-stamp {
     animation: none;
     transform: none;
+  }
+
+  .lift:hover,
+  .lift:hover .art {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-dark {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: #171a27;
   }
 }

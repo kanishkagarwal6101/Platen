@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { z } from "zod";
 import {
   galleryImageSrc,
@@ -22,7 +23,19 @@ const galleryRowSchema = z.object({
   sort_order: z.number().int(),
 });
 
-export async function loadGallery(): Promise<GalleryItemView[]> {
+const GALLERY_TTL_MS = 30_000;
+let galleryMemory: { expiresAt: number; items: GalleryItemView[] } | null = null;
+
+export const loadGallery = cache(async function loadGallery(): Promise<GalleryItemView[]> {
+  if (galleryMemory && galleryMemory.expiresAt > Date.now()) {
+    return galleryMemory.items;
+  }
+  const items = await readGallery();
+  galleryMemory = { expiresAt: Date.now() + GALLERY_TTL_MS, items };
+  return items;
+});
+
+async function readGallery(): Promise<GalleryItemView[]> {
   const catalogue = await loadCatalogue();
   if (!getSupabasePublicConfig() || catalogue.source === "local-seed") {
     return [...LOCAL_GALLERY_ITEMS];

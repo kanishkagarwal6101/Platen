@@ -40,7 +40,7 @@ export default async function AdminArchivePage({
       ) : (
         <ul className="flex flex-col gap-3">
           {queue.jobs.map((job) => (
-            <li key={job.id} className="border border-ink/15 bg-surface p-4">
+            <li key={job.id} className="glass p-5 sm:p-6">
               <Link href={`/admin/jobs/${job.id}`} className="text-ink">
                 {job.orderNumber} · J{job.jobNo} · files {job.filesStatus}
               </Link>

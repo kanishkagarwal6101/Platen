@@ -34,6 +34,7 @@ export async function issueInvoice(orderId: string): Promise<{
     .from("jobs")
     .select("job_no, quantity, net_minor, product_id")
     .eq("order_id", orderId)
+    .is("archived_at", null)
     .order("job_no");
   const { data: payment } = await supabase
     .from("payments")
@@ -95,7 +96,7 @@ export async function issueInvoice(orderId: string): Promise<{
     issuedAt: inserted.data.issued_at.slice(0, 10),
     orderNumber: order.order_number,
     currency: order.currency,
-    businessName: typeof business.name === "string" ? business.name : "Digital Heroes",
+    businessName: typeof business.name === "string" ? business.name : "Platen",
     businessLines: Array.isArray(business.addressLines)
       ? business.addressLines.filter((line): line is string => typeof line === "string")
       : [],

@@ -48,6 +48,7 @@ export function createCsvAccountingExporter(): AccountingExporter {
           .from("jobs")
           .select("job_no, quantity, net_minor, product_id")
           .eq("order_id", order.id)
+          .is("archived_at", null)
           .order("job_no");
         const { data: account } = await supabase
           .from("accounts")

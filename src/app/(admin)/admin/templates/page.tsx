@@ -32,7 +32,7 @@ export default async function AdminTemplatesPage() {
       ) : (
         <ul className="flex flex-col gap-3">
           {templates.map((template) => (
-            <li key={template.id} className="border border-ink/15 bg-surface p-4">
+            <li key={template.id} className="glass p-5 sm:p-6">
               <p className="text-ink">
                 {template.name} · {template.productName} · {template.group_name} ·{" "}
                 {template.active ? "active" : "inactive"}

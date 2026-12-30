@@ -53,6 +53,7 @@ export async function loadCustomerOrders(): Promise<CustomerOrderSummary[]> {
         "id, job_no, stage, files_status, quantity, artwork_source, gross_minor, product_id",
       )
       .eq("order_id", order.id)
+      .is("archived_at", null)
       .order("job_no");
     throwIfDbUnavailable(jobsQuery.error);
     const jobs: CustomerJobSummary[] = [];

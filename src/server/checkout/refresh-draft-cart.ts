@@ -11,33 +11,40 @@ import { createServiceSupabase } from "@/server/supabase/admin-client";
  */
 export async function refreshDraftCartPrices(orderId: string): Promise<void> {
   const supabase = createServiceSupabase();
-  const catalogue = await loadCatalogue();
-  const { data: order } = await supabase
-    .from("orders")
-    .select("id, status, currency")
-    .eq("id", orderId)
-    .maybeSingle();
+  const [catalogue, orderResult, jobsResult] = await Promise.all([
+    loadCatalogue(),
+    supabase
+      .from("orders")
+      .select("id, status, currency")
+      .eq("id", orderId)
+      .maybeSingle(),
+    supabase
+      .from("jobs")
+      .select("id, product_id, config, quantity, gross_minor, net_minor, vat_minor")
+      .eq("order_id", orderId)
+      .is("archived_at", null),
+  ]);
+  const order = orderResult.data;
+  const jobs = jobsResult.data;
   if (!order || order.status !== "draft") {
     return;
   }
-
-  const { data: jobs } = await supabase
-    .from("jobs")
-    .select("id, product_id, config, quantity, gross_minor, net_minor, vat_minor")
-    .eq("order_id", orderId);
   if (!jobs || jobs.length === 0) {
-    if (order.currency !== catalogue.settings.currency) {
-      await supabase
-        .from("orders")
-        .update({ currency: catalogue.settings.currency })
-        .eq("id", orderId);
-    }
+    await supabase
+      .from("orders")
+      .update({
+        currency: catalogue.settings.currency,
+        net_minor: 0,
+        vat_minor: 0,
+        delivery_minor: 0,
+        gross_minor: 0,
+      })
+      .eq("id", orderId);
     return;
   }
 
   let netMinor = 0;
   let vatMinor = 0;
-  let changed = order.currency !== catalogue.settings.currency;
 
   for (const job of jobs) {
     const division = catalogue.divisions.find((row) => row.product.id === job.product_id);
@@ -77,7 +84,6 @@ export async function refreshDraftCartPrices(orderId: string): Promise<void> {
       priced.price.netMinor !== job.net_minor ||
       priced.price.vatMinor !== job.vat_minor
     ) {
-      changed = true;
       await supabase
         .from("jobs")
         .update({
@@ -90,16 +96,15 @@ export async function refreshDraftCartPrices(orderId: string): Promise<void> {
     }
   }
 
-  if (changed) {
-    await supabase
-      .from("orders")
-      .update({
-        currency: catalogue.settings.currency,
-        net_minor: netMinor,
-        vat_minor: vatMinor,
-        delivery_minor: 0,
-        gross_minor: netMinor + vatMinor,
-      })
-      .eq("id", orderId);
-  }
+  // Always rewrite the draft total so a removed item cannot leave a stale amount.
+  await supabase
+    .from("orders")
+    .update({
+      currency: catalogue.settings.currency,
+      net_minor: netMinor,
+      vat_minor: vatMinor,
+      delivery_minor: 0,
+      gross_minor: netMinor + vatMinor,
+    })
+    .eq("id", orderId);
 }

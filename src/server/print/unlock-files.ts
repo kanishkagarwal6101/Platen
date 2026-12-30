@@ -241,15 +241,13 @@ export async function jobUnlockState(jobId: string): Promise<{
   if (!job) {
     return { unlocked: false, reason: "Not found." };
   }
-  const { data: order } = await supabase
-    .from("orders")
-    .select("status")
-    .eq("id", job.order_id)
-    .maybeSingle();
-  const { data: proofs } = await supabase
-    .from("proofs")
-    .select("version, status, snapshot, snapshot_hash")
-    .eq("job_id", jobId);
+  const [{ data: order }, { data: proofs }] = await Promise.all([
+    supabase.from("orders").select("status").eq("id", job.order_id).maybeSingle(),
+    supabase
+      .from("proofs")
+      .select("version, status, snapshot, snapshot_hash")
+      .eq("job_id", jobId),
+  ]);
   const current = latestProof(proofs ?? []);
   const hashOk = Boolean(
     current && hashesMatch(current.snapshot_hash, current.snapshot),

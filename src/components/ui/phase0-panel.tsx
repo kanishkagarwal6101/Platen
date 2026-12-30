@@ -46,7 +46,7 @@ export function Phase0Panel() {
 
   return (
     <div className="grid gap-4">
-      <section className="border border-ink/15 bg-surface p-5">
+      <section className="glass p-5 sm:p-6">
         <h2 className="text-lg text-ink">Print PDF and PNG</h2>
         <p className="mt-1 text-sm text-muted">
           210 × 148 mm race number, 3 mm bleed, outlined Jost Bold, 2551 × 1819
@@ -54,19 +54,19 @@ export function Phase0Panel() {
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <a
-            className="inline-flex h-11 items-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+            className="btn btn-primary"
             href="/api/internal/phase0/print?format=pdf"
           >
             Download PDF
           </a>
           <a
-            className="inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-4 text-sm text-ink"
+            className="btn btn-glass"
             href="/api/internal/phase0/print?format=png"
           >
             Download PNG
           </a>
           <a
-            className="inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-4 text-sm text-ink"
+            className="btn btn-glass"
             href="/api/internal/phase0/print?format=json"
           >
             Box report
@@ -82,7 +82,7 @@ export function Phase0Panel() {
         />
       </section>
 
-      <section className="border border-ink/15 bg-surface p-5">
+      <section className="glass p-5 sm:p-6">
         <h2 className="text-lg text-ink">PDF upload preview</h2>
         <p className="mt-1 text-sm text-muted">
           Renders page 1 with pdfjs-dist and @napi-rs/canvas. You can also open
@@ -90,7 +90,7 @@ export function Phase0Panel() {
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <a
-            className="inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-4 text-sm text-ink"
+            className="btn btn-glass"
             href="/api/internal/phase0/pdf-preview"
           >
             Preview sample PDF
@@ -103,7 +103,7 @@ export function Phase0Panel() {
           <label className="flex flex-1 flex-col gap-1 text-sm text-ink">
             PDF file
             <input
-              className="rounded-[3px] border border-ink/20 bg-base px-3 py-2"
+              className="field"
               type="file"
               name="file"
               accept="application/pdf"
@@ -111,7 +111,7 @@ export function Phase0Panel() {
             />
           </label>
           <button
-            className="inline-flex h-11 items-center justify-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white disabled:opacity-60"
+            className="btn btn-primary"
             type="submit"
             disabled={busy}
           >
@@ -136,14 +136,14 @@ export function Phase0Panel() {
         ) : null}
       </section>
 
-      <section className="border border-ink/15 bg-surface p-5">
+      <section className="glass p-5 sm:p-6">
         <h2 className="text-lg text-ink">Payments and email</h2>
         <p className="mt-1 text-sm text-muted">
           PaymentProvider and the mailer are wired. Without keys they return
           503. They do not report a fake successful charge or send.
         </p>
         <a
-          className="mt-4 inline-flex h-11 items-center rounded-[3px] border border-ink/20 px-4 text-sm text-ink"
+          className="mt-4 btn btn-glass"
           href="/api/internal/phase0/status"
         >
           Integration status

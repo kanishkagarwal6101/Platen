@@ -17,11 +17,11 @@ export function QueueFilters({
   archive?: boolean;
 }) {
   return (
-    <form action={action} method="get" className="grid gap-3 border border-ink/15 bg-surface p-4 md:grid-cols-3">
+    <form action={action} method="get" className="grid gap-3 glass p-5 sm:p-6 md:grid-cols-3">
       <label className="text-sm">
         Search order or customer
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           name="q"
           defaultValue={values.q}
         />
@@ -30,7 +30,7 @@ export function QueueFilters({
         <label className="text-sm">
           Stage
           <select
-            className="mt-1 h-11 w-full border border-ink/20 px-2"
+            className="mt-1 field w-full"
             name="stage"
             defaultValue={values.stage ?? ""}
           >
@@ -46,7 +46,7 @@ export function QueueFilters({
       <label className="text-sm">
         Customer
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           name="customer"
           defaultValue={values.customer}
         />
@@ -54,7 +54,7 @@ export function QueueFilters({
       <label className="text-sm">
         Product
         <select
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           name="product"
           defaultValue={values.product ?? ""}
         >
@@ -69,7 +69,7 @@ export function QueueFilters({
       <label className="text-sm">
         From
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           type="date"
           name="from"
           defaultValue={values.from ?? ""}
@@ -78,7 +78,7 @@ export function QueueFilters({
       <label className="text-sm">
         To
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           type="date"
           name="to"
           defaultValue={values.to ?? ""}
@@ -86,7 +86,7 @@ export function QueueFilters({
       </label>
       <button
         type="submit"
-        className="inline-flex h-11 items-center justify-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+        className="btn btn-primary"
       >
         Apply filters
       </button>

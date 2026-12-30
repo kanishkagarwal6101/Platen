@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { z } from "zod";
 import { parseProductConfig } from "@/core/catalogue/product-config";
 import { getSupabasePublicConfig, getSupabaseSecretKey } from "@/server/env";
@@ -61,7 +62,19 @@ const tierRowSchema = z.object({
   discount_bp: z.number().int(),
 });
 
-export async function loadCatalogue(): Promise<CatalogueSnapshot> {
+const CATALOGUE_TTL_MS = 30_000;
+let catalogueMemory: { expiresAt: number; snapshot: CatalogueSnapshot } | null = null;
+
+export const loadCatalogue = cache(async function loadCatalogue(): Promise<CatalogueSnapshot> {
+  if (catalogueMemory && catalogueMemory.expiresAt > Date.now()) {
+    return catalogueMemory.snapshot;
+  }
+  const snapshot = await readCatalogue();
+  catalogueMemory = { expiresAt: Date.now() + CATALOGUE_TTL_MS, snapshot };
+  return snapshot;
+});
+
+async function readCatalogue(): Promise<CatalogueSnapshot> {
   if (!getSupabasePublicConfig()) {
     return localCatalogueSnapshot();
   }

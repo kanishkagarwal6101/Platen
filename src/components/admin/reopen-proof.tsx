@@ -28,7 +28,7 @@ export function ReopenProof({ jobId }: { jobId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-2 border border-ink/15 bg-surface p-4">
+    <div className="flex flex-col gap-2 glass p-5 sm:p-6">
       <h3 className="text-lg text-ink">Reopen proof</h3>
       <p className="text-sm text-muted">
         Allowed only before production. Files lock again until a new version is approved.
@@ -36,7 +36,7 @@ export function ReopenProof({ jobId }: { jobId: string }) {
       <label className="text-sm">
         Reason
         <input
-          className="mt-1 h-11 w-full border border-ink/20 px-2"
+          className="mt-1 field w-full"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
@@ -44,7 +44,7 @@ export function ReopenProof({ jobId }: { jobId: string }) {
       <button
         type="button"
         onClick={() => void reopen()}
-        className="h-11 border border-ink/20 text-sm"
+        className="btn btn-glass"
       >
         Reopen with this reason
       </button>

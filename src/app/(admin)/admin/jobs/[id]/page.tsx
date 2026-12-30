@@ -65,7 +65,7 @@ export default async function AdminJobPage({
         {job.needs_staff_check ? " · staff check needed" : ""}
       </p>
 
-      <section className="border border-ink/15 bg-surface p-4">
+      <section className="glass p-5 sm:p-6">
         <h3 className="text-lg">Customer and payment</h3>
         <p className="mt-2 text-sm">
           {detail.customer.name}
@@ -88,7 +88,7 @@ export default async function AdminJobPage({
         </ul>
       </section>
 
-      <section className="border border-ink/15 bg-surface p-4">
+      <section className="glass p-5 sm:p-6">
         <h3 className="text-lg">Configuration</h3>
         <p className="mt-2 text-sm">
           {detail.product?.name ?? "Product"} · {String(config.widthMm ?? "—")} ×{" "}
@@ -101,7 +101,7 @@ export default async function AdminJobPage({
         ) : null}
       </section>
 
-      <section className="border border-ink/15 bg-surface p-4">
+      <section className="glass p-5 sm:p-6">
         <h3 className="text-lg">Artwork and CSV</h3>
         {detail.assets.length === 0 ? (
           <p className="mt-2 text-sm text-muted">No uploaded files on this job.</p>
@@ -122,7 +122,7 @@ export default async function AdminJobPage({
         )}
       </section>
 
-      <section className="border border-ink/15 bg-surface p-4">
+      <section className="glass p-5 sm:p-6">
         <h3 className="text-lg">Proof versions</h3>
         <ul className="mt-2 grid gap-3">
           {detail.proofs.map((proof) => (
@@ -149,7 +149,7 @@ export default async function AdminJobPage({
       ) : null}
       <AdminJobFiles jobId={job.id} />
 
-      <section className="border border-ink/15 bg-surface p-4">
+      <section className="glass p-5 sm:p-6">
         <h3 className="text-lg">Event timeline</h3>
         <ol className="mt-2 grid gap-2 text-sm">
           {detail.events.map((event) => (

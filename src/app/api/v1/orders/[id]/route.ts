@@ -38,6 +38,7 @@ export async function GET(
       .from("jobs")
       .select("id, job_no, stage, files_status, quantity, gross_minor, artwork_source")
       .eq("order_id", data.id)
+      .is("archived_at", null)
       .order("job_no");
 
     return NextResponse.json({

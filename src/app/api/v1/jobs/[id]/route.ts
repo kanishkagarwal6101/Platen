@@ -9,6 +9,8 @@ import {
   jobWriteSchema,
   updateQuoteJob,
 } from "@/server/jobs/save-job";
+import { removeDraftJob } from "@/server/jobs/remove-draft-job";
+import { handlePipelineRouteError } from "@/server/http/pipeline-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,17 +33,32 @@ export async function GET(
     const { data, error } = await supabase
       .from("jobs")
       .select(
-        "id, order_id, job_no, product_id, config, quantity, stage, files_status, artwork_source, working_design, needs_staff_check, created_at",
+        "id, order_id, job_no, product_id, config, quantity, stage, files_status, artwork_source, working_design, needs_staff_check, created_at, archived_at",
       )
       .eq("id", parsed.data)
       .maybeSingle();
 
-    if (error || !data) {
+    if (error || !data || data.archived_at) {
       return jsonError(404, "NOT_FOUND", "Not found.");
     }
 
     // Customers see files_status only, never production paths (SPEC §5.3).
-    return NextResponse.json({ job: data });
+    return NextResponse.json({
+      job: {
+        id: data.id,
+        order_id: data.order_id,
+        job_no: data.job_no,
+        product_id: data.product_id,
+        config: data.config,
+        quantity: data.quantity,
+        stage: data.stage,
+        files_status: data.files_status,
+        artwork_source: data.artwork_source,
+        working_design: data.working_design,
+        needs_staff_check: data.needs_staff_check,
+        created_at: data.created_at,
+      },
+    });
   } catch (error) {
     return handleAuthRouteError(error);
   }
@@ -120,30 +137,9 @@ export async function DELETE(
     if (!accountId) {
       return jsonError(404, "NOT_FOUND", "Not found.");
     }
-    const { createServiceSupabase } = await import("@/server/supabase/admin-client");
-    const supabase = createServiceSupabase();
-    const { data: job } = await supabase
-      .from("jobs")
-      .select("id, order_id, stage")
-      .eq("id", parsedId.data)
-      .maybeSingle();
-    if (!job) {
-      return jsonError(404, "NOT_FOUND", "Not found.");
-    }
-    const { data: order } = await supabase
-      .from("orders")
-      .select("account_id, status")
-      .eq("id", job.order_id)
-      .maybeSingle();
-    if (!order || order.account_id !== accountId) {
-      return jsonError(404, "NOT_FOUND", "Not found.");
-    }
-    if (job.stage !== "quote" || order.status !== "draft") {
-      return jsonError(409, "JOB_LOCKED", "This job can no longer be removed.");
-    }
-    await supabase.from("jobs").delete().eq("id", job.id);
+    await removeDraftJob({ accountId, jobId: parsedId.data });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    return handleAuthRouteError(error);
+    return handlePipelineRouteError(error);
   }
 }

@@ -20,14 +20,14 @@ export default async function AccountDesignsPage() {
     return (
       <EmptyState
         title="No saved designs"
-        body="Approving a proof saves the artwork here, with its configuration and print-readiness score."
+        body="Approving a preview saves the artwork here, with the size, material, and a print-readiness score."
       />
     );
   }
   return (
     <ul className="grid gap-4 md:grid-cols-2">
       {designs.map((design) => (
-        <li key={design.id} className="border border-ink/15 bg-surface p-4">
+        <li key={design.id} className="glass p-5 sm:p-6">
           {design.thumbnailUrl ? (
             // Signed proof URLs expire; next/image is a poor fit for private buckets.
             // eslint-disable-next-line @next/next/no-img-element

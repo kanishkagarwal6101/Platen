@@ -17,12 +17,25 @@ const LABELS: Record<JobStage, string> = {
   completed: "Completed",
 };
 
+const CUSTOMER_LABELS: Record<JobStage, string> = {
+  quote: "Saved",
+  order: "Paid",
+  artwork: "Artwork",
+  proof: "Preview",
+  production: "Printing",
+  completed: "Done",
+};
+
 /** Six-step tracker for a job (SPEC §10). Status is named in text, not colour alone. */
-export function jobTracker(stage: JobStage): TrackerStep[] {
+export function jobTracker(
+  stage: JobStage,
+  audience: "staff" | "customer" = "staff",
+): TrackerStep[] {
+  const labels = audience === "customer" ? CUSTOMER_LABELS : LABELS;
   const currentIndex = JOB_STAGES.indexOf(stage);
   return JOB_STAGES.map((item, index) => ({
     stage: item,
-    label: LABELS[item],
+    label: labels[item],
     state:
       index < currentIndex ? "done" : index === currentIndex ? "current" : "upcoming",
   }));
@@ -30,4 +43,8 @@ export function jobTracker(stage: JobStage): TrackerStep[] {
 
 export function stageLabel(stage: JobStage): string {
   return LABELS[stage];
+}
+
+export function customerStageLabel(stage: JobStage): string {
+  return CUSTOMER_LABELS[stage];
 }

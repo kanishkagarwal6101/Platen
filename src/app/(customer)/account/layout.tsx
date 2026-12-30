@@ -11,7 +11,7 @@ const ACCOUNT_NAV = [
   { href: "/account", label: "Dashboard" },
   { href: "/account/orders", label: "Orders" },
   { href: "/account/designs", label: "Designs" },
-  { href: "/account/proofs", label: "Proofs" },
+  { href: "/account/proofs", label: "Approvals" },
   { href: "/account/invoices", label: "Invoices" },
   { href: "/account/settings", label: "Settings" },
 ];
@@ -35,12 +35,9 @@ export default async function AccountLayout({
   return (
     <>
       <ShellHeader />
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8">
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 pb-24 pt-12">
         <div>
-          <p className="text-sm uppercase tracking-[0.16em] text-muted">
-            Account
-          </p>
-          <h1 className="mt-1 text-3xl text-ink">
+          <h1 className="text-5xl text-ink">
             {user.profile.full_name || "Your account"}
           </h1>
         </div>

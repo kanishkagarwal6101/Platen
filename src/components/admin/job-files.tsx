@@ -75,7 +75,7 @@ export function AdminJobFiles({ jobId }: { jobId: string }) {
       : data.filesStatus;
 
   return (
-    <div className="flex flex-col gap-3 border border-ink/15 bg-surface p-4">
+    <div className="flex flex-col gap-3 glass p-5 sm:p-6">
       <h3 className="text-lg text-ink">Files</h3>
       <p className="text-sm text-muted">
         {data.filesStatus === "generating" ? progress : data.filesStatus}
@@ -85,7 +85,7 @@ export function AdminJobFiles({ jobId }: { jobId: string }) {
       {data.filesStatus === "ready" && data.zipPath ? (
         <a
           href={data.zipPath}
-          className="inline-flex h-11 items-center justify-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+          className="btn btn-primary"
         >
           Download ZIP
         </a>
@@ -93,7 +93,7 @@ export function AdminJobFiles({ jobId }: { jobId: string }) {
       {data.filesStatus === "failed" ? (
         <button
           type="button"
-          className="h-11 border border-ink/20 text-sm"
+          className="btn btn-glass"
           onClick={() => void retry()}
         >
           Retry print run

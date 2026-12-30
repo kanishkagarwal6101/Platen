@@ -27,20 +27,20 @@ export default async function AdminReportsPage({
   const report = loaded.data;
   return (
     <div className="flex flex-col gap-4">
-      <section className="border border-ink/15 bg-surface p-6">
+      <section className="glass p-6">
         <h2 className="text-xl text-ink">Paid orders</h2>
         <form className="mt-4 flex flex-wrap gap-3" method="get">
           <label className="text-sm">
             From
-            <input className="ml-2 h-11 border border-ink/20 px-2" type="date" name="from" defaultValue={from} />
+            <input className="ml-2 field" type="date" name="from" defaultValue={from} />
           </label>
           <label className="text-sm">
             To
-            <input className="ml-2 h-11 border border-ink/20 px-2" type="date" name="to" defaultValue={to} />
+            <input className="ml-2 field" type="date" name="to" defaultValue={to} />
           </label>
           <button
             type="submit"
-            className="inline-flex h-11 items-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+            className="btn btn-primary"
           >
             Run report
           </button>
@@ -69,7 +69,7 @@ export default async function AdminReportsPage({
         </dl>
       </section>
 
-      <section className="border border-ink/15 bg-surface p-6">
+      <section className="glass p-6">
         <h2 className="text-xl text-ink">By product family</h2>
         <ul className="mt-3 grid gap-2 text-sm">
           {report.families.map((family) => (
@@ -83,7 +83,7 @@ export default async function AdminReportsPage({
         </ul>
       </section>
 
-      <section className="border border-ink/15 bg-surface p-6">
+      <section className="glass p-6">
         <h2 className="text-xl text-ink">Average days per stage</h2>
         <ul className="mt-3 grid gap-2 text-sm">
           {report.averageDaysPerStage.map((row) => (
@@ -94,7 +94,7 @@ export default async function AdminReportsPage({
         </ul>
       </section>
 
-      <section className="border border-ink/15 bg-surface p-6">
+      <section className="glass p-6">
         <h2 className="text-xl text-ink">Accounting export</h2>
         <p className="mt-2 text-sm text-muted">
           CSV with Xero-shaped headers. Quantity is 1 and UnitAmount is the job net
@@ -109,7 +109,7 @@ export default async function AdminReportsPage({
           <input type="hidden" name="to" value={to} />
           <button
             type="submit"
-            className="inline-flex h-11 items-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+            className="btn btn-primary"
           >
             Download CSV
           </button>

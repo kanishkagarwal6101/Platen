@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatMinor } from "@/core/money";
+import { APP_NAME } from "@/lib/brand";
 
 type Address = {
   name: string;
@@ -19,7 +20,7 @@ const empty: Address = {
   line2: "",
   city: "",
   postcode: "",
-  country: "United Kingdom",
+  country: "India",
 };
 
 declare global {
@@ -35,24 +36,51 @@ export function CheckoutForm({ currency }: { currency: string }) {
   const router = useRouter();
   const [billing, setBilling] = useState<Address>(empty);
   const [delivery, setDelivery] = useState<Address>(empty);
+  const [billingSame, setBillingSame] = useState(true);
   const [acceptPriceChange, setAcceptPriceChange] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  function field(
-    label: string,
-    value: string,
-    onChange: (value: string) => void,
+  function addressFields(
+    group: "shipping" | "billing",
+    value: Address,
+    onChange: (next: Address) => void,
   ) {
+    const rows: {
+      key: keyof Address;
+      label: string;
+      autoComplete: string;
+      wide?: boolean;
+    }[] = [
+      { key: "name", label: "Full name", autoComplete: "name", wide: true },
+      { key: "line1", label: "Address", autoComplete: "address-line1", wide: true },
+      {
+        key: "line2",
+        label: "Flat, floor or landmark (optional)",
+        autoComplete: "address-line2",
+        wide: true,
+      },
+      { key: "city", label: "City", autoComplete: "address-level2" },
+      { key: "postcode", label: "Postcode or PIN", autoComplete: "postal-code" },
+      { key: "country", label: "Country", autoComplete: "country-name", wide: true },
+    ];
     return (
-      <label className="flex flex-col gap-1 text-sm">
-        {label}
-        <input
-          className="h-11 border border-ink/20 px-2"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      </label>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        {rows.map((row) => (
+          <label
+            key={row.key}
+            className={`flex flex-col gap-1.5 text-sm text-muted ${row.wide ? "sm:col-span-2" : ""}`}
+          >
+            {row.label}
+            <input
+              className="field"
+              autoComplete={`${group} ${row.autoComplete}`}
+              value={value[row.key]}
+              onChange={(event) => onChange({ ...value, [row.key]: event.target.value })}
+            />
+          </label>
+        ))}
+      </div>
     );
   }
 
@@ -62,7 +90,11 @@ export function CheckoutForm({ currency }: { currency: string }) {
     const response = await fetch("/api/v1/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ billing, delivery, acceptPriceChange }),
+      body: JSON.stringify({
+        billing: billingSame ? delivery : billing,
+        delivery,
+        acceptPriceChange,
+      }),
     });
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
@@ -116,7 +148,7 @@ export function CheckoutForm({ currency }: { currency: string }) {
       amount: started.amountMinor,
       currency: started.currency,
       order_id: started.providerOrderId,
-      name: "Digital Heroes",
+      name: APP_NAME,
       handler: async (result: {
         razorpay_order_id: string;
         razorpay_payment_id: string;
@@ -131,12 +163,27 @@ export function CheckoutForm({ currency }: { currency: string }) {
             signature: result.razorpay_signature,
           }),
         });
-        if (!verified.ok) {
-          setNotice("Payment could not be verified. If you were charged, the webhook will still complete the order.");
-          setBusy(false);
+        if (verified.ok || (await orderIsPaid(started.orderId))) {
+          router.push(`/orders/${started.orderId}`);
           return;
         }
-        router.push(`/orders/${started.orderId}`);
+        const paid = await waitForPaidOrder(started.orderId);
+        if (paid) {
+          router.push(`/orders/${started.orderId}`);
+          return;
+        }
+        const body: unknown = await verified.json().catch(() => null);
+        const message =
+          typeof body === "object" &&
+          body !== null &&
+          "error" in body &&
+          typeof (body as { error?: { message?: string } }).error?.message === "string"
+            ? (body as { error: { message: string } }).error.message
+            : "Payment went through at Razorpay, but this page could not confirm it yet.";
+        setNotice(
+          `${message} Open your account in a moment. If the order is listed as paid, you do not need to pay again.`,
+        );
+        setBusy(false);
       },
       modal: {
         ondismiss: () => {
@@ -155,44 +202,76 @@ export function CheckoutForm({ currency }: { currency: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="grid gap-3 border border-ink/15 bg-surface p-4">
-        <h2 className="text-xl">Billing</h2>
-        {field("Name", billing.name, (name) => setBilling({ ...billing, name }))}
-        {field("Address", billing.line1, (line1) => setBilling({ ...billing, line1 }))}
-        {field("Address line 2", billing.line2, (line2) => setBilling({ ...billing, line2 }))}
-        {field("City", billing.city, (city) => setBilling({ ...billing, city }))}
-        {field("Postcode", billing.postcode, (postcode) => setBilling({ ...billing, postcode }))}
-        {field("Country", billing.country, (country) => setBilling({ ...billing, country }))}
+    <div className="flex flex-col gap-5">
+      <section className="glass p-5 sm:p-8">
+        <h2 className="text-2xl text-ink">Where should we send it?</h2>
+        {addressFields("shipping", delivery, setDelivery)}
       </section>
-      <section className="grid gap-3 border border-ink/15 bg-surface p-4">
-        <h2 className="text-xl">Delivery</h2>
-        {field("Name", delivery.name, (name) => setDelivery({ ...delivery, name }))}
-        {field("Address", delivery.line1, (line1) => setDelivery({ ...delivery, line1 }))}
-        {field("Address line 2", delivery.line2, (line2) => setDelivery({ ...delivery, line2 }))}
-        {field("City", delivery.city, (city) => setDelivery({ ...delivery, city }))}
-        {field("Postcode", delivery.postcode, (postcode) => setDelivery({ ...delivery, postcode }))}
-        {field("Country", delivery.country, (country) => setDelivery({ ...delivery, country }))}
+      <section className="glass p-5 sm:p-8">
+        <h2 className="text-2xl text-ink">Billing address</h2>
+        <label className="choice mt-4">
+          <input
+            type="checkbox"
+            checked={billingSame}
+            onChange={(event) => setBillingSame(event.target.checked)}
+          />
+          Same as delivery
+        </label>
+        {billingSame ? null : addressFields("billing", billing, setBilling)}
       </section>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="choice">
         <input
           type="checkbox"
           checked={acceptPriceChange}
           onChange={(event) => setAcceptPriceChange(event.target.checked)}
         />
-        If the price changed, I accept the new total
+        If the price has changed since I saved it, use the new total
       </label>
-      {notice ? <p className="text-sm text-danger">{notice}</p> : null}
+      {notice ? (
+        <p
+          role="alert"
+          className="rounded-2xl border border-danger/50 bg-danger/10 px-4 py-3 text-sm text-danger"
+        >
+          {notice}
+        </p>
+      ) : null}
       <button
         type="button"
         disabled={busy}
         onClick={() => void pay()}
-        className="inline-flex h-11 items-center justify-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white disabled:opacity-50"
+        className="btn btn-primary min-h-13 text-base"
       >
-        Pay with Razorpay
+        {busy ? "Please wait…" : "Pay with Razorpay"}
       </button>
     </div>
   );
+}
+
+async function orderIsPaid(orderId: string): Promise<boolean> {
+  const response = await fetch(`/api/v1/orders/${orderId}`).catch(() => null);
+  if (!response?.ok) {
+    return false;
+  }
+  const body: unknown = await response.json().catch(() => null);
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    "order" in body &&
+    typeof (body as { order?: { status?: string } }).order?.status === "string" &&
+    (body as { order: { status: string } }).order.status === "paid"
+  );
+}
+
+async function waitForPaidOrder(orderId: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    await new Promise((resolve) => {
+      window.setTimeout(resolve, 750);
+    });
+    if (await orderIsPaid(orderId)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function loadCheckoutScript(): Promise<void> {

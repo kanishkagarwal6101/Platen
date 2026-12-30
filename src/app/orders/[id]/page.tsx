@@ -50,6 +50,7 @@ export default async function OrderPage({
     .from("jobs")
     .select("id, job_no, stage, files_status, quantity, artwork_source")
     .eq("order_id", order.id)
+    .is("archived_at", null)
     .order("job_no");
 
   const jobViews = [];
@@ -96,38 +97,38 @@ export default async function OrderPage({
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8"
+        className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pb-24 pt-12"
       >
-        <h1 className="text-3xl text-ink">Order {order.order_number}</h1>
+        <h1 className="text-5xl text-ink">Order {order.order_number}</h1>
         <p className="text-muted">
           {order.status} · {formatMinor(order.gross_minor, order.currency)}
         </p>
         <ul className="flex flex-col gap-4">
           {jobViews.map(({ job, current, files, proofUrl }) =>
             isJobStage(job.stage) ? (
-              <li key={job.id} className="border border-ink/15 bg-surface p-4">
+              <li key={job.id} className="glass p-5 sm:p-6">
                 <p>
-                  J{job.job_no} · {job.stage} · files {job.files_status}
+                  Job {job.job_no}
                 </p>
                 <p className="text-sm text-muted">Quantity {job.quantity}</p>
-                <div className="mt-3">
+                <div className="mt-5">
                   <StageTracker stage={job.stage} />
                 </div>
                 <p className="mt-3 text-sm text-muted">
-                  Customers receive watermarked proofs, their own uploads and CSVs,
-                  and invoices. Print-ready files stay with production.
+                  You can download the approved preview, your uploads, and the invoice.
+                  Print files stay with the shop.
                 </p>
                 {proofUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={proofUrl}
-                    alt={`Proof for job ${job.job_no}`}
-                    className="mt-3 max-h-64 border border-ink/10 object-contain"
+                    alt={`Preview for job ${job.job_no}`}
+                    className="mt-4 max-h-72 rounded-2xl object-contain"
                   />
                 ) : null}
                 {current ? (
                   <Link href={`/proofs/${current.id}`} className="mt-2 inline-block text-accent">
-                    Open proof v{current.version}
+                    Open preview v{current.version}
                   </Link>
                 ) : null}
                 <ul className="mt-2 grid gap-1 text-sm">

@@ -25,12 +25,12 @@ export default async function LoginPage({
     <main
       id="main"
       tabIndex={-1}
-      className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-10"
+      className="glass mx-auto my-12 flex w-[calc(100%-2rem)] max-w-md flex-col gap-6 p-6 sm:my-20 sm:p-9"
     >
       <div>
-        <h1 className="text-3xl text-ink">Sign in</h1>
+        <h1 className="text-4xl text-ink">Sign in</h1>
         <p className="mt-2 text-muted">
-          Use the email and password for your Digital Heroes account.
+          Use the email and password for your Platen account.
         </p>
       </div>
       <AuthForm
@@ -53,11 +53,11 @@ export default async function LoginPage({
         ]}
       />
       <p className="text-sm text-muted">
-        <Link href="/reset-password" className="text-ink underline">
+        <Link href="/reset-password" className="text-accent hover:underline">
           Reset password
         </Link>
         {" · "}
-        <Link href="/signup" className="text-ink underline">
+        <Link href="/signup" className="text-accent hover:underline">
           Create account
         </Link>
       </p>

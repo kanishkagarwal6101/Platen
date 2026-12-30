@@ -41,7 +41,7 @@ export default async function AdminUserDetailPage({
         role={detail.profile.role}
         status={detail.profile.status}
       />
-      <section className="border border-ink/15 bg-surface p-4">
+      <section className="glass p-5 sm:p-6">
         <h3 className="text-lg">Orders</h3>
         <ul className="mt-2 grid gap-2 text-sm">
           {detail.orders.map((order) => (

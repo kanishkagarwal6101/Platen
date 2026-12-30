@@ -64,13 +64,13 @@ export async function attachJobCsv(input: AttachCsvInput) {
   const jobQuery = await supabase
     .from("jobs")
     .select(
-      "id, order_id, product_id, config, quantity, working_design, artwork_source, stage",
+      "id, order_id, product_id, config, quantity, working_design, artwork_source, stage, archived_at",
     )
     .eq("id", input.jobId)
     .maybeSingle();
   throwIfSchemaMissing(jobQuery.error);
   const job = jobQuery.data;
-  if (!job) {
+  if (!job || job.archived_at) {
     throw new PipelineError(404, "NOT_FOUND", "Not found.");
   }
 

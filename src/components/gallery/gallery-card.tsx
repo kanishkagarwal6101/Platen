@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ProductArt, productGlow } from "@/components/gallery/product-art";
 import {
   makeLikeThisHref,
   sampleWorkCaption,
@@ -6,32 +7,32 @@ import {
 } from "@/core/gallery/gallery-item";
 
 export function GalleryCard({ item }: { item: GalleryItemView }) {
-  const href = makeLikeThisHref(item.specs);
+  const caption = sampleWorkCaption(item.isSample);
+  // Stored titles can repeat the caption that the badge already shows.
+  const title = item.title.replace(/^Sample work:\s*/i, "");
   return (
-    <article className="flex h-full flex-col border border-ink/15 bg-surface">
-      <div className="border-b border-ink/15 bg-base p-3">
-        {/* Engine PNG, labelled as sample work (D-13). */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+    <article className="glass lift flex h-full flex-col overflow-hidden p-2">
+      <div
+        className="relative flex h-64 items-center justify-center pt-7 overflow-hidden rounded-[18px]"
+        style={{ background: productGlow(item.specs.productSlug) }}
+      >
+        <ProductArt
+          slug={item.specs.productSlug}
           src={item.imageSrc}
-          alt={`${sampleWorkCaption(item.isSample)}: ${item.title}`}
-          className="mx-auto h-auto max-h-56 w-full object-contain"
+          alt={`${caption}: ${title}`}
         />
+        <span className="badge absolute left-3 top-3 bg-black/55 text-ink">{caption}</span>
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <p className="text-xs uppercase tracking-[0.14em] text-muted">
-          {sampleWorkCaption(item.isSample)}
-        </p>
-        <h3 className="mt-2 text-lg text-ink">{item.title}</h3>
+        <h3 className="text-xl text-ink first-letter:uppercase">{title}</h3>
         <p className="mt-1 text-sm text-muted">
           {item.specs.sizeMm} mm · {item.specs.material}
         </p>
-        <Link
-          href={href}
-          className="mt-4 inline-flex h-11 items-center text-sm text-ink underline transition-colors duration-200 ease-out hover:text-accent"
-        >
-          Make one like this
-        </Link>
+        <div className="mt-auto pt-5">
+          <Link href={makeLikeThisHref(item.specs)} className="btn btn-glass">
+            Make one like this
+          </Link>
+        </div>
       </div>
     </article>
   );

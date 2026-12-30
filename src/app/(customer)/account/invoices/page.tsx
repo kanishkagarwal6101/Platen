@@ -28,7 +28,7 @@ export default async function AccountInvoicesPage() {
   return (
     <ul className="flex flex-col gap-3">
       {invoices.map((invoice) => (
-        <li key={invoice.orderId} className="border border-ink/15 bg-surface p-4">
+        <li key={invoice.orderId} className="glass p-5 sm:p-6">
           <p className="text-ink">
             {invoice.invoiceNumber ?? "Invoice pending"} · {invoice.orderNumber}
           </p>

@@ -78,11 +78,11 @@ export function ProductEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="grid gap-3 border border-ink/15 bg-surface p-4">
+      <section className="grid gap-3 glass p-5 sm:p-6">
         <label className="text-sm">
           Name
           <input
-            className="mt-1 h-11 w-full border border-ink/20 px-2"
+            className="mt-1 field w-full"
             value={productName}
             onChange={(event) => setProductName(event.target.value)}
           />
@@ -98,7 +98,7 @@ export function ProductEditor({
         <label className="text-sm">
           Config JSON
           <textarea
-            className="mt-1 min-h-48 w-full border border-ink/20 p-2 font-mono text-xs"
+            className="mt-1 min-h-48 w-full field font-mono text-xs"
             value={config}
             onChange={(event) => setConfig(event.target.value)}
           />
@@ -109,13 +109,13 @@ export function ProductEditor({
         <button
           type="button"
           onClick={() => void saveProduct()}
-          className="inline-flex h-11 items-center justify-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+          className="btn btn-primary"
         >
           Save product
         </button>
         {notice ? <p className="text-sm text-danger">{notice}</p> : null}
       </section>
-      <section className="border border-ink/15 bg-surface p-4">
+      <section className="glass p-5 sm:p-6">
         <h3 className="text-lg">Materials</h3>
         <ul className="mt-3 grid gap-3">
           {materials.map((material) => (
@@ -135,7 +135,7 @@ export function ProductEditor({
           ))}
         </ul>
       </section>
-      <section className="border border-ink/15 bg-surface p-4">
+      <section className="glass p-5 sm:p-6">
         <h3 className="text-lg">Options</h3>
         <ul className="mt-3 grid gap-2 text-sm">
           {options.map((option) => (
@@ -146,7 +146,7 @@ export function ProductEditor({
           ))}
         </ul>
       </section>
-      <section className="border border-ink/15 bg-surface p-4">
+      <section className="glass p-5 sm:p-6">
         <h3 className="text-lg">Tiers</h3>
         <ul className="mt-3 grid gap-2 text-sm">
           {tiers.map((tier) => (

@@ -36,12 +36,9 @@ export default async function AdminLayout({
   return (
     <>
       <ShellHeader />
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 pb-24 pt-12">
         <div>
-          <p className="text-sm uppercase tracking-[0.16em] text-muted">
-            Production
-          </p>
-          <h1 className="mt-1 text-3xl text-ink">Admin console</h1>
+          <h1 className="text-5xl text-ink">Admin console</h1>
         </div>
         <SectionNav items={ADMIN_NAV} />
         <main id="main" tabIndex={-1}>

@@ -13,6 +13,12 @@ import type { ProductView, ShopView } from "@/lib/catalogue-view";
 import { PricePanel } from "./price-panel";
 import { SetupPreview } from "./setup-preview";
 
+const SHAPE_LABELS: Record<Shape, string> = {
+  rect: "Rectangle",
+  rounded: "Rounded corners",
+  ellipse: "Oval",
+};
+
 export function ProductConfigurator({
   product,
   shop,
@@ -88,7 +94,7 @@ export function ProductConfigurator({
   })}`;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(18rem,0.9fr)]">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex flex-col gap-4">
         <SetupPreview
           widthMm={previewW}
@@ -97,10 +103,10 @@ export function ProductConfigurator({
           config={product.config}
         />
         <form
-          className="border border-ink/15 bg-surface p-4"
+          className="glass p-5 sm:p-6"
           onSubmit={(event) => event.preventDefault()}
         >
-          <h2 className="text-lg text-ink">Configuration</h2>
+          <h2 className="text-2xl text-ink">Size and finish</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field
               id="width"
@@ -128,7 +134,7 @@ export function ProductConfigurator({
               <button
                 key={preset.label}
                 type="button"
-                className="h-11 rounded-[3px] border border-ink/20 px-3 text-sm"
+                className="btn btn-glass"
                 onClick={() => {
                   setWidthText(String(preset.w));
                   setHeightText(String(preset.h));
@@ -146,7 +152,7 @@ export function ProductConfigurator({
             {product.config.orientation ? (
               <button
                 type="button"
-                className="h-11 rounded-[3px] border border-ink/20 px-3 text-sm"
+                className="btn btn-glass"
                 onClick={() => {
                   const nextW = heightText;
                   const nextH = widthText;
@@ -170,13 +176,13 @@ export function ProductConfigurator({
           </div>
 
           {product.config.shapes.length > 1 ? (
-            <fieldset className="mt-4">
+            <fieldset className="mt-6">
               <legend className="text-sm text-muted">Shape</legend>
               <div className="mt-2 flex flex-wrap gap-2">
                 {product.config.shapes.map((shape) => (
                   <label
                     key={shape}
-                    className="inline-flex h-11 items-center gap-2 rounded-[3px] border border-ink/20 px-3 text-sm"
+                    className="choice"
                   >
                     <input
                       type="radio"
@@ -184,20 +190,20 @@ export function ProductConfigurator({
                       checked={job.shape === shape}
                       onChange={() => commit({ ...job, shape: shape as Shape })}
                     />
-                    {shape}
+                    {SHAPE_LABELS[shape]}
                   </label>
                 ))}
               </div>
             </fieldset>
           ) : null}
 
-          <fieldset className="mt-4">
+          <fieldset className="mt-6">
             <legend className="text-sm text-muted">Material</legend>
-            <div className="mt-2 grid gap-2">
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {product.materials.map((material) => (
                 <label
                   key={material.id}
-                  className="flex min-h-11 items-center gap-3 rounded-[3px] border border-ink/20 px-3 text-sm"
+                  className="choice"
                 >
                   <input
                     type="radio"
@@ -206,7 +212,7 @@ export function ProductConfigurator({
                     onChange={() => commit({ ...job, materialId: material.id })}
                   />
                   <span
-                    className="h-4 w-4 border border-ink/20"
+                    className="h-6 w-6 rounded-full border border-white/40"
                     style={{ background: material.swatch ?? "#eef0ef" }}
                     aria-hidden
                   />
@@ -217,13 +223,13 @@ export function ProductConfigurator({
           </fieldset>
 
           {groupedOptions().map(([group, options]) => (
-            <fieldset key={group} className="mt-4">
+            <fieldset key={group} className="mt-6">
               <legend className="text-sm capitalize text-muted">{group}</legend>
-              <div className="mt-2 grid gap-2">
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {options.map((option) => (
                   <label
                     key={option.id}
-                    className="flex min-h-11 items-center gap-3 rounded-[3px] border border-ink/20 px-3 text-sm"
+                    className="choice"
                   >
                     <input
                       type="radio"
@@ -244,7 +250,7 @@ export function ProductConfigurator({
             </fieldset>
           ))}
 
-          <div className="mt-4">
+          <div className="mt-6">
             <Field
               id="quantity"
               label="Quantity"
@@ -259,7 +265,7 @@ export function ProductConfigurator({
         </form>
       </div>
 
-      <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-28">
         <PricePanel
           priced={priced}
           quantity={Number(qtyText) || job.quantity}
@@ -272,19 +278,18 @@ export function ProductConfigurator({
         />
         <a
           href={designHref}
-          className="inline-flex h-11 items-center justify-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+          className="btn btn-primary min-h-13"
         >
-          Design this job
+          Design it here
         </a>
         <a
           href={`${designHref}&upload=1`}
-          className="inline-flex h-11 items-center justify-center rounded-[3px] border border-ink/20 px-4 text-sm"
+          className="btn btn-glass"
         >
-          Upload artwork
+          Upload my artwork
         </a>
         <p className="text-sm text-muted">
-          Visitors can configure, price, and design without an account. Saving or
-          uploading needs sign-in. The draft stays in this browser.
+          No account needed to design. You only sign in to save or upload.
         </p>
       </div>
     </div>
@@ -316,7 +321,7 @@ function Field({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="mt-1 h-11 w-full rounded-[3px] border border-ink/20 bg-surface px-3 text-ink"
+        className="mt-1 field w-full"
       />
       {error ? (
         <p id={`${id}-error`} className="mt-1 text-sm text-danger">

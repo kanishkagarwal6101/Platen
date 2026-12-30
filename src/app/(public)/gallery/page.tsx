@@ -11,14 +11,13 @@ export default async function GalleryPage() {
     <main
       id="main"
       tabIndex={-1}
-      className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-8"
+      className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-14 px-4 pb-24 pt-12"
     >
       <header>
-        <p className="text-sm uppercase tracking-[0.16em] text-muted">Gallery</p>
-        <h1 className="mt-2 text-3xl text-ink">Sample work by family</h1>
-        <p className="mt-2 max-w-2xl text-muted">
-          Every piece here was drawn with this platform&apos;s print engine and
-          labelled Sample work. These are not client photographs.
+        <h1 className="text-5xl text-ink">Sample work</h1>
+        <p className="mt-3 max-w-2xl text-lg text-muted">
+          Each piece was made with this shop’s print engine. These are samples,
+          not client photographs.
         </p>
       </header>
 
@@ -30,10 +29,10 @@ export default async function GalleryPage() {
       ) : (
         families.map((family) => (
           <section key={family.divisionId} aria-labelledby={`family-${family.divisionSlug}`}>
-            <h2 id={`family-${family.divisionSlug}`} className="text-xl text-ink">
+            <h2 id={`family-${family.divisionSlug}`} className="text-3xl text-ink">
               {family.divisionName}
             </h2>
-            <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {family.items.map((item) => (
                 <li key={item.id}>
                   <GalleryCard item={item} />

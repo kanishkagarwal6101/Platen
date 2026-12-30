@@ -32,7 +32,7 @@ export function InvoiceDownload({ orderId }: { orderId: string }) {
       <button
         type="button"
         onClick={() => void download()}
-        className="inline-flex h-11 items-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+        className="btn btn-primary"
       >
         Download PDF
       </button>

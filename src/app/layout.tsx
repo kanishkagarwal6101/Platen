@@ -44,7 +44,7 @@ const ibmPlexSans = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Digital Heroes",
+  title: "Platen",
   description:
     "Web-to-print for labels, race numbers, MTB boards, stamps, trophies, and laser-cut work.",
 };
@@ -59,7 +59,7 @@ export default function RootLayout({
       lang="en"
       className={`${jost.variable} ${ibmPlexSans.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-base text-ink">
+      <body className="min-h-full flex flex-col text-ink">
         <SkipLink />
         {children}
       </body>

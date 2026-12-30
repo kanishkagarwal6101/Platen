@@ -173,7 +173,7 @@ export function CsvPanel({
   if (fields.length === 0) {
     return (
       <div>
-        <h2 className="text-sm text-muted">CSV merge</h2>
+        <h2 className="text-lg text-ink">Names or numbers from a CSV</h2>
         <p className="mt-2 text-sm text-muted">
           Mark a text element as a CSV field, then upload a header row CSV.
         </p>
@@ -183,14 +183,14 @@ export function CsvPanel({
 
   return (
     <div className="grid gap-3">
-      <h2 className="text-sm text-muted">CSV merge</h2>
+      <h2 className="text-lg text-ink">Names or numbers from a CSV</h2>
       <p className="text-sm text-muted">
         Fields: {fields.join(", ")}. Up to 500 rows and 1 MB. Values stay text, so 007
         remains 007.
       </p>
       <button
         type="button"
-        className="h-11 border border-ink/20 text-sm"
+        className="btn btn-glass"
         onClick={downloadSample}
       >
         Download sample CSV
@@ -216,7 +216,7 @@ export function CsvPanel({
             <label key={field} className="text-sm text-muted">
               Column for {field}
               <select
-                className="mt-1 h-11 w-full border border-ink/20 px-2"
+                className="mt-1 field w-full"
                 value={mapping[field] ?? ""}
                 onChange={(event) =>
                   setMapping((current) => ({ ...current, [field]: event.target.value }))
@@ -236,7 +236,7 @@ export function CsvPanel({
             <input
               type="number"
               min={1}
-              className="mt-1 h-11 w-full border border-ink/20 px-2"
+              className="mt-1 field w-full"
               value={copiesPerRow}
               onChange={(event) => setCopiesPerRow(Number(event.target.value))}
             />
@@ -244,7 +244,7 @@ export function CsvPanel({
           <label className="text-sm text-muted">
             Exclude rows (comma-separated numbers)
             <input
-              className="mt-1 h-11 w-full border border-ink/20 px-2"
+              className="mt-1 field w-full"
               value={excluded}
               onChange={(event) => setExcluded(event.target.value)}
             />
@@ -252,7 +252,7 @@ export function CsvPanel({
           <button
             type="button"
             disabled={busy}
-            className="h-11 bg-accent text-sm text-white disabled:opacity-50"
+            className="btn btn-primary"
             onClick={() => void validateAndMaybeSave(true)}
           >
             Check rows and preview contact sheet

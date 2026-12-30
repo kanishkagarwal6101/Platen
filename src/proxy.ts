@@ -11,6 +11,20 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const hasSessionCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.includes("-auth-token"));
+  // Anonymous storefront hits should not wait on a Supabase auth round trip.
+  if (!hasSessionCookie) {
+    if (isProtectedPath(request.nextUrl.pathname)) {
+      const login = request.nextUrl.clone();
+      login.pathname = "/login";
+      login.searchParams.set("next", request.nextUrl.pathname);
+      return NextResponse.redirect(login);
+    }
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(url, publishableKey, {

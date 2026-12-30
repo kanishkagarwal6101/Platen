@@ -20,14 +20,14 @@ export function canPayForJob(args: {
       return {
         ok: false,
         code: "PROOF_NOT_APPROVED",
-        message: "Approve the current proof before paying for a designed job.",
+        message: "Approve the artwork preview before you pay.",
       };
     }
     if (!args.snapshotHashMatches) {
       return {
         ok: false,
         code: "PROOF_HASH_MISMATCH",
-        message: "The approved proof no longer matches this design. Issue a new version.",
+        message: "The design changed after you approved it. Open a new preview and approve it again.",
       };
     }
     return { ok: true };

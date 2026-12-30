@@ -10,6 +10,7 @@ import { PipelineError } from "@/server/pipeline/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 const bodySchema = z.object({
   providerOrderId: z.string().min(1).max(80),

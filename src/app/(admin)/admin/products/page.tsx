@@ -27,7 +27,7 @@ export default async function AdminProductsPage() {
   return (
     <ul className="flex flex-col gap-3">
       {products.map((product) => (
-        <li key={product.id} className="border border-ink/15 bg-surface p-4">
+        <li key={product.id} className="glass p-5 sm:p-6">
           <Link href={`/admin/products/${product.id}`} className="text-ink">
             {product.name} · {product.divisionName} · v{product.config_version} ·{" "}
             {product.active ? "active" : "inactive"}

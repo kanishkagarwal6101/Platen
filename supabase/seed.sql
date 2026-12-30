@@ -11,8 +11,8 @@ insert into public.settings (key, value) values
   ('currency', '"INR"'::jsonb),
   ('vat_rate_bp', '2000'::jsonb),
   ('business', '{
-    "name": "Digital Heroes",
-    "legalName": "Digital Heroes Print Ltd",
+    "name": "Platen",
+    "legalName": "Platen Print Ltd",
     "addressLines": ["Unit 4, Setup Sheet Works", "Manchester", "M1 1AA", "United Kingdom"],
     "vatNumber": "GB000000000",
     "email": "hello@digitalheroes.example",
@@ -358,7 +358,7 @@ insert into public.templates (id, product_id, name, group_name, design, thumbnai
   '22222222-2222-4222-8222-000000000004',
   'Address stamp',
   'Stamps',
-  '{"schema":1,"trim":{"w":1,"h":1,"shape":"rect"},"background":{"colour":null},"elements":[{"id":"line1","name":"Line 1","type":"text","text":"DIGITAL HEROES","x":0.08,"y":0.2,"w":0.84,"h":0.28,"rotation":0,"fontId":"jost-bold","colour":"#000000","align":"centre","fit":{"minPt":6,"maxPt":18,"tracking":0,"minTracking":-0.02}},{"id":"line2","name":"Line 2","type":"text","text":"MANCHESTER","x":0.08,"y":0.52,"w":0.84,"h":0.22,"rotation":0,"fontId":"ibm-plex-sans","colour":"#000000","align":"centre","fit":{"minPt":6,"maxPt":14,"tracking":0,"minTracking":-0.02}}]}'::jsonb,
+  '{"schema":1,"trim":{"w":1,"h":1,"shape":"rect"},"background":{"colour":null},"elements":[{"id":"line1","name":"Line 1","type":"text","text":"PLATEN","x":0.08,"y":0.2,"w":0.84,"h":0.28,"rotation":0,"fontId":"jost-bold","colour":"#000000","align":"centre","fit":{"minPt":6,"maxPt":18,"tracking":0,"minTracking":-0.02}},{"id":"line2","name":"Line 2","type":"text","text":"PRINT STUDIO","x":0.08,"y":0.52,"w":0.84,"h":0.22,"rotation":0,"fontId":"ibm-plex-sans","colour":"#000000","align":"centre","fit":{"minPt":6,"maxPt":14,"tracking":0,"minTracking":-0.02}}]}'::jsonb,
   'templates/stamp-address.png',
   true
 ),

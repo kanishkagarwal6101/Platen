@@ -120,10 +120,10 @@ export async function updateQuoteJob(args: {
   const supabase = createServiceSupabase();
   const { data: job, error } = await supabase
     .from("jobs")
-    .select("id, order_id, stage, product_id, artwork_source, config, quantity")
+    .select("id, order_id, stage, product_id, artwork_source, config, quantity, archived_at")
     .eq("id", args.jobId)
     .maybeSingle();
-  if (error || !job) {
+  if (error || !job || job.archived_at) {
     throw new JobWriteError(404, "NOT_FOUND", "Not found.");
   }
 

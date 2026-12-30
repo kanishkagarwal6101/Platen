@@ -36,7 +36,8 @@ export async function loadAdminReport(fromIso: string, toIso: string): Promise<P
     const jobsQuery = await supabase
       .from("jobs")
       .select("id, net_minor, gross_minor, stage, product_id")
-      .eq("order_id", order.id);
+      .eq("order_id", order.id)
+      .is("archived_at", null);
     throwIfDbUnavailable(jobsQuery.error);
     for (const job of jobsQuery.data ?? []) {
       const { data: product } = await supabase

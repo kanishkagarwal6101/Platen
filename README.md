@@ -120,6 +120,7 @@ Apply migrations in this order, then `supabase/seed.sql`, once a Supabase projec
 4. `supabase/migrations/20261230160000_phase7_grants_reports.sql`
 5. `supabase/migrations/20261230180000_phase8_gallery_specs.sql`
 6. `supabase/migrations/20261230190000_inr_fallback.sql`
+7. `supabase/migrations/20261230200000_platen_brand.sql`
 
 Until those keys are in `.env.local`, the storefront uses the same seed catalogue and gallery locally.
 

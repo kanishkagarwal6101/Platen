@@ -11,19 +11,23 @@ export function PricePanel({
   currency,
   vatRateBp,
   onSwitchQuantity,
+  nested = false,
 }: {
   priced: ConfiguredPrice;
   quantity: number;
   currency: string;
   vatRateBp: number;
   onSwitchQuantity?: (quantity: number) => void;
+  /** Set when the panel already sits inside a glass panel. */
+  nested?: boolean;
 }) {
   const [showNet, setShowNet] = useState(false);
+  const frame = nested ? "well p-5 sm:p-6" : "glass p-5 sm:p-6";
 
   if (!priced.ok) {
     return (
-      <section className="border border-ink/15 bg-surface p-4" aria-live="polite">
-        <h2 className="text-lg text-ink">Price</h2>
+      <section className={frame} aria-live="polite">
+        <h2 className="text-base text-muted">Your price</h2>
         <p className="mt-2 text-sm text-muted">
           Fix the highlighted fields to see a price. The values you typed stay as
           entered.
@@ -36,10 +40,10 @@ export function PricePanel({
   const vatPercent = vatRateBp / 100;
 
   return (
-    <section className="border border-ink/15 bg-surface p-4">
-      <h2 className="text-lg text-ink">Price</h2>
+    <section className={frame}>
+      <h2 className="text-base text-muted">Your price</h2>
       <p
-        className="mt-2 font-heading text-4xl text-ink"
+        className="mt-1 font-heading text-5xl tracking-tight text-ink"
         aria-live="polite"
       >
         <RollingPrice amountMinor={result.grossMinor} currency={currency} />
@@ -48,18 +52,18 @@ export function PricePanel({
         Including VAT · {formatUnitMinor(result.grossMinor, quantity, currency)}{" "}
         each
       </p>
-      <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
+      <dl className="mt-5 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-4 text-sm">
         <dt className="text-muted">Discount</dt>
         <dd className="text-right text-ink">
           {result.discountBp === 0
             ? "None"
             : `${result.discountBp / 100}% on print`}
         </dd>
-        <dt className="text-muted">Next tier</dt>
+        <dt className="text-muted">Buy more, save</dt>
         <dd className="text-right text-ink">
           {nextTier
             ? `${nextTier.minQty}+ at ${nextTier.discountBp / 100}%`
-            : "Top tier"}
+            : "Best rate reached"}
         </dd>
         {result.setupFeeMinor > 0 ? (
           <>
@@ -72,11 +76,11 @@ export function PricePanel({
       </dl>
       <button
         type="button"
-        className="mt-3 text-sm text-ink underline"
+        className="mt-4 min-h-11 text-sm text-accent hover:underline"
         onClick={() => setShowNet((value) => !value)}
         aria-expanded={showNet}
       >
-        {showNet ? "Hide net and VAT" : "Show net and VAT"}
+        {showNet ? "Hide VAT breakdown" : "Show VAT breakdown"}
       </button>
       {showNet ? (
         <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
@@ -87,7 +91,7 @@ export function PricePanel({
         </dl>
       ) : null}
       {cheaperTier && onSwitchQuantity ? (
-        <p className="mt-3 border border-warn/40 bg-base px-3 py-2 text-sm text-ink">
+        <p className="mt-3 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-ink">
           {cheaperTier.quantity} costs less than {quantity}.{" "}
           <button
             type="button"

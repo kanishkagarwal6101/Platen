@@ -37,8 +37,8 @@ export default async function AdminQueuePage({
         <>
           <div className="hidden gap-3 lg:grid lg:grid-cols-5">
             {JOB_STAGES.filter((stage) => stage !== "completed").map((stage) => (
-              <section key={stage} className="border border-ink/15 bg-surface p-3">
-                <h2 className="text-sm uppercase tracking-[0.12em] text-muted">{stage}</h2>
+              <section key={stage} className="glass p-3">
+                <h2 className="text-sm text-muted">{stage}</h2>
                 <ul className="mt-2 grid gap-2">
                   {queue.jobs
                     .filter((job) => job.stage === stage)
@@ -58,7 +58,7 @@ export default async function AdminQueuePage({
           </div>
           <ul className="flex flex-col gap-3 lg:hidden">
             {queue.jobs.map((job) => (
-              <li key={job.id} className="border border-ink/15 bg-surface p-4">
+              <li key={job.id} className="glass p-5 sm:p-6">
                 <Link href={`/admin/jobs/${job.id}`} className="text-ink">
                   {job.orderNumber} · J{job.jobNo} · {job.stage} · files {job.filesStatus}
                 </Link>

@@ -56,6 +56,11 @@ Copied and adapted from `SPEC.md` §2.
 | D-40 | Gallery reads when schema or rows are missing | Fall back to the local seed gallery, the same way the catalogue falls back (D-18, D-26) | Visitors must still see sample work. After migrations and seed, the database remains the source of truth |
 | D-41 | Draft carts keep the currency stored when the job was saved | Opening the cart re-prices draft jobs from current catalogue rates and writes the shop currency onto the draft order | After the INR switch, a cart must not keep showing GBP amounts |
 | D-42 | Checkout lock after a failed Razorpay attempt | If the lock is still active, ask Razorpay whether the order was paid. If it was not, unlock and allow another attempt. Closing or failing Checkout also unlocks | Localhost often never receives the failure webhook, so the 15-minute lock would otherwise block a retry |
+| D-43 | SPEC §13 specifies a light “setup sheet” look; the owner asked for modern glassmorphism | Frosted glass panels over a fixed cyan, magenta, violet and amber gradient; bright primary buttons; same Jost / IBM Plex pairing. Engine samples are shown on CSS material backings (vinyl, card, brass, birch) without altering the artwork. Print previews stay on a light sheet so artwork contrast stays honest. Glass turns opaque under `prefers-reduced-transparency` | The PRD asks for a modern storefront, not a named palette. Customer-facing copy uses everyday words; admin keeps the pipeline names from PRD §11 |
+| D-44 | Checkout verify waited for print PDFs, invoices and email | Mark the order paid, return, then generate files and mail after the response. Checkout also polls the order if verify is slow | A live payment succeeded while the checkout page still showed a verify error |
+| D-45 | Shop name | Customer-facing name is Platen. Digital Heroes remains the assignment issuer | The owner asked to rename the app |
+| D-46 | Cart remove versus append-only job events | Removing a draft cart item sets `archived_at` on the unpaid quote. The job row and its events stay. Cart, checkout, invoices and the admin queue ignore archived quotes | `job_events` cannot be deleted, so a hard delete of the job fails |
+| D-47 | Storefront pages waited on a fresh catalogue and gallery read every time | Keep the last catalogue and gallery in memory for 30 seconds | Product rates change rarely. A short cache cuts repeat page loads without moving prices into code |
 
 ---
 
@@ -469,6 +474,16 @@ Copied and adapted from `SPEC.md` §2.
 **Decision.** Use the local seed gallery when Supabase is missing, the table is missing, or stored specs cannot open the configurator.
 
 **Why.** Same reason as D-18 and D-26: visitors can browse before a project is fully applied.
+
+---
+
+## D-46 — Cart remove keeps the audit trail
+
+**Ambiguity.** Customers need to drop an unpaid item. `job_events` is append-only, and deleting a job cascades into those rows.
+
+**Decision.** Cart remove sets `archived_at` on a draft quote. The job and its events stay. Cart, checkout, invoices, and the active admin queue ignore archived quotes.
+
+**Why.** The audit trigger is there so paid work cannot lose its history. Hiding an unpaid quote is enough for the cart.
 
 ---
 

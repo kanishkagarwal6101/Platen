@@ -27,14 +27,14 @@ export default async function AdminUsersPage({
     <div className="flex flex-col gap-4">
       <form method="get" className="flex gap-2">
         <input
-          className="h-11 flex-1 border border-ink/20 px-2"
+          className="field flex-1"
           name="q"
           defaultValue={q}
           placeholder="Search by name"
         />
         <button
           type="submit"
-          className="inline-flex h-11 items-center rounded-[3px] bg-accent px-4 text-sm font-medium text-white"
+          className="btn btn-primary"
         >
           Search
         </button>
@@ -44,7 +44,7 @@ export default async function AdminUsersPage({
       ) : (
         <ul className="flex flex-col gap-3">
           {users.map((user) => (
-            <li key={user.id} className="border border-ink/15 bg-surface p-4">
+            <li key={user.id} className="glass p-5 sm:p-6">
               <Link href={`/admin/users/${user.id}`} className="text-ink">
                 {user.full_name || "Unnamed"} · {user.role} · {user.status}
               </Link>

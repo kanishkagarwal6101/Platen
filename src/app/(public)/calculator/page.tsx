@@ -19,18 +19,9 @@ export default async function CalculatorPage() {
     <main
       id="main"
       tabIndex={-1}
-      className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8"
+      className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 pb-24 pt-12"
     >
-      <header>
-        <p className="text-sm uppercase tracking-[0.16em] text-muted">
-          Calculator
-        </p>
-        <h1 className="mt-2 text-3xl text-ink">Instant price</h1>
-        <p className="mt-2 max-w-2xl text-muted">
-          Works without an account. Totals include VAT at the shop rate.
-        </p>
-      </header>
-      <InstantCalculator products={products} shop={catalogue.settings} />
+      <InstantCalculator products={products} shop={catalogue.settings} heading="h1" />
     </main>
   );
 }

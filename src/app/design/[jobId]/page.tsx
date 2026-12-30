@@ -35,10 +35,10 @@ export default async function DesignJobPage({
   const supabase = await createUserSupabase();
   const { data: jobRow, error } = await supabase
     .from("jobs")
-    .select("id, product_id, config, quantity, working_design, artwork_source")
+    .select("id, product_id, config, quantity, working_design, artwork_source, archived_at")
     .eq("id", parsed.data)
     .maybeSingle();
-  if (error || !jobRow) {
+  if (error || !jobRow || jobRow.archived_at) {
     notFound();
   }
 
@@ -82,8 +82,8 @@ export default async function DesignJobPage({
   return (
     <>
       {changed ? (
-        <p className="border-b border-warn/40 bg-surface px-4 py-3 text-sm text-warn">
-          {changed} The artwork is loaded. Update the configuration, then create a new proof.
+        <p className="mx-3 mt-3 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">
+          {changed} The artwork is loaded. Update the configuration, then request a new approval preview.
         </p>
       ) : null}
     <DesignerLoader
