@@ -1,13 +1,13 @@
 # Schema
 
-Data model for the Digital Heroes web-to-print platform. Source: `SPEC.md` §5, with pipeline, proof, and storage rules from §5.2, §5.3, §8, and §9.
+Data model for the Platen web-to-print platform. Source: `SPEC.md` §5, with pipeline, proof, and storage rules from §5.2, §5.3, §8, and §9.
 
 Conventions:
 
 - Primary keys are `uuid` unless noted.
 - Timestamps are `timestamptz` in UTC.
 - Every table has `created_at`.
-- Money is integer minor units (pence while currency is GBP; paise if Phase 0 switches to INR). Never floating point.
+- Money is integer minor units (paise). Never floating point.
 - Geometry in JSON documents is millimetres.
 - Orders and designs belong to an **account**, not only to a user, so corporate ordering later means adding members.
 

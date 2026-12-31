@@ -1,508 +1,279 @@
 # Decisions
 
-This file records how ambiguities in the Digital Heroes PRD (Level 2, v1.0, March 2026) were resolved. The PRD says that identifying and resolving ambiguity is part of the assessment, and that where the brief is silent a reasonable decision should be made, documented, and defended.
+The PRD says that identifying and resolving ambiguity is part of the assessment. Where the brief was silent, I made a reasonable choice, wrote it down, and I am ready to defend it.
 
-`SPEC.md` is the build spec. If this file, `SPEC.md`, and the PRD disagree, the PRD wins. New assumptions made during the build belong here.
+This file is that record. The PRD wins if anything here disagrees with it. Sizes, prices, and bleed live in the database, not in code.
 
-Sizes, prices, bleed, and similar numbers in the spec are seed values unless marked `[PRD]`. They live in the database, never in code.
+I wrote each item as: what was unclear, what I chose, and why.
 
 ---
 
 ## Decision table
 
-Copied and adapted from `SPEC.md` §2.
-
-| ID | What is unclear in the PRD | Decision | Why |
+| ID | What was unclear | What I chose | Why |
 |---|---|---|---|
-| D-1 | The pipeline starts at QUOTE (§11), but §5 says "no quote forms, no waiting" | A quote is a configured, instantly priced job that has not been paid for. The system creates it; nobody fills in a form | Satisfies both sections and shows staff unpaid jobs |
-| D-2 | §1 says approve a proof, then pay. §11 puts ORDER before PROOF | In-browser designs: approve, then pay. Uploaded artwork: pay, staff check it, then approve. Print files need both approval and payment | Instant for designs we can validate, safe for files we can't fully validate |
-| D-3 | §9 gives customers their orders' "files"; §10 says they never see production files | Customers get watermarked proofs, their own uploads and CSVs, and invoices. Print-ready files are admin only | §10 is explicit, so it wins |
-| D-4 | §10 asks for the "Score / configuration of saved designs"; "score" is never defined | Show both: the saved configuration, and a print-readiness score out of 100 (`SPEC.md` §7.6) | Covers either reading with something useful |
-| D-5 | Contents says "eight outcomes"; §2 lists seven | Build the seven. Treat the print-file engine's CSV merge (§7) as the eighth | It is a required feature with no line of its own in §2 |
-| D-6 | "MTB boards" is not defined | Mountain-bike race number boards that fix to handlebars with cable ties | Sits naturally beside race numbers and uses the same CSV merge |
-| D-7 | "Stamps" is not defined | Rubber stamps: one colour, with a mirrored production file | A print house makes rubber stamps, and a stamp die must be mirrored |
-| D-8 | Currency and VAT rate not given | INR and 20% VAT, both held in settings. Started as GBP; Razorpay refused the GBP test because the merchant accepts domestic Indian cards only | `SPEC.md` §9.4: refused GBP → INR and every rate/setup fee × 100 |
-| D-9 | "Stripe or an equivalent" | Razorpay in test mode, behind a `PaymentProvider` interface | Stripe is invite-only for new accounts in India |
-| D-10 | Delivery charges not mentioned | Delivery is included in the price; `delivery_minor` exists on orders and is 0 | "No surprises" at checkout |
-| D-11 | §3 lets a visitor "initiate signup / first order" | Visitors can configure, price and design. Saving, uploading or paying needs an account, and the draft survives signup | Lowest friction without anonymous orders |
-| D-12 | One-click reorder versus the approval gate | Reorder copies the approved snapshot as v1 of a new job and records a carried-over approval. It goes straight to payment | Artwork hash is identical, so the approval still holds. The gate is never skipped |
-| D-13 | "Gallery of real work", but we have none | Gallery items are made with our own engine and labelled "Sample work" | Honest, and it demonstrates the engine |
-| D-14 | Can one order hold several products? | Yes. An order has many jobs; the pipeline stage belongs to the job | Products are made on different machines at different speeds |
-| D-15 | Colour standard not specified | PDFs use CMYK values converted by formula, with no ICC profile. Not claimed as PDF/X | Honest limit. An ICC step can be added in the renderer |
-| D-16 | Seed rates, keep-outs, and option prices beyond the §6.3 worked examples | First material rates match §6.3 where given. Other products get two materials, two options, and keep-out rectangles sized for pin holes and cable ties. Race “Safety pins” is 30000 so the §6.3 race rows can be reproduced | Catalogue numbers must live in the database. Phase 2 pricing tests need the §6.3 inputs to exist as seed rows |
-| D-17 | Storage object paths are not fully specified beyond production filenames | Private objects live under `{account_id}/…`. Production objects live under `{order_number}/…`. Signed URLs last 5 minutes | RLS can test membership from the first path folder without trusting a user filename |
-| D-18 | Catalogue and VAT when Supabase is not configured, and how the server reads `settings` | If the public Supabase URL and key are missing, the storefront uses a local copy of `supabase/seed.sql`. VAT and currency come from `settings` through the service role when the secret key exists; otherwise the seed defaults (INR, 20%) apply | Visitors must still configure and price (D-11). Customers have no RLS policy on `settings`. The database remains the source of truth once a project is connected |
-| D-19 | `fitText` “line height” is not numbered in the spec | Line height is `(ascender − descender) / unitsPerEm` from the TTF. Text is vertically centred in its box | This is the metric that yields the §7.4 Jost Bold golden start size of 156.94 pt in an 80 mm box |
-| D-20 | Business time zone for production filenames is not named | Approval dates in filenames use `Europe/London` | D-8 treats the shop as UK-style. Regenerating a file must keep the same date stamp |
-| D-21 | Shape element `kind: 'line'` does not say which edge of the box is the line | The line is the horizontal midline of the element box, then rotated around the centre | The box is the hit area; a diagonal would surprise anyone who sized a rule |
-| D-22 | SPEC §7.3 tests keep-outs by element corners, but a large box can cover a pin hole without putting a corner inside it | Keep-out checks also reject overlap between the rotated element and the keep-out rectangle | Pin holes and cable-tie slots must stay clear of ink, not only of corners |
-| D-23 | Template `radius` in seed JSON is stored on a 1 × 1 trim | Treat that radius as a fraction of `min(trim.w, trim.h)` when converting to millimetres | One rounded template can open at any product size |
-| D-24 | Contrast needs a background colour; some templates store `background.colour` as null | Score contrast against `#FFFFFF` when the background is null | Unprinted stock is previewed as white unless a fill is chosen |
-| D-25 | Uploads when Supabase is not configured | Preview locally and return `stored: false`. Do not report a successful store | Visitors and reviewers can still inspect a file without pretending Storage exists |
-| D-26 | Catalogue when Supabase keys exist but migrations have not been applied | If PostgREST reports a missing table (`PGRST205` / `42P01`), catalogue and templates fall back to the seed copy. Other query errors still fail | A connected project without schema should not blank the storefront. After migrations exist, the database remains the source of truth |
-| D-27 | Accounting CSV due date is not specified | Due date equals the invoice date | The brief does not give payment terms. Matching dates keeps the export honest |
-| D-28 | Proof review without a saved job | `/proofs/preview` renders a watermarked PNG from the local draft. It does not create a version or record an approval | Reviewers can exercise the proof UI before Supabase schema is applied |
-| D-29 | Copies per row is named in SPEC §8.4 and not given a default | Default copies per row is 1. Quantity = included rows × copies per row, and a CSV job still cannot exceed 500 items | One printed piece per row is the usual race-number case. The 500 cap matches §6.2 |
-| D-30 | CSV merge without a migrated schema | `/csv/preview` and the designer CSV panel parse, map, validate, and draw a contact sheet from the local draft. Nothing is stored | Reviewers can exercise merge before tables exist. Stored jobs still fail clearly with `SCHEMA_MISSING` |
-| D-31 | Main `J1-PRINT.png` for a multi-row CSV job | The main PNG is the first included row. Per-row PNGs remain the production rasters | A 500-page PNG is not a useful single file. The main PDF holds every row as a page |
-| D-32 | Settings read when the service role is denied | If `settings` is missing or the service role gets `42501`, use the seed currency and VAT | An incomplete grant must not blank configure, design, or CSV preview. After grants exist, `settings` remains the source of truth |
-| D-33 | Dashboard reads when the service role is denied | Admin and customer dashboards surface `42501` as a grant failure. They do not fall back to an empty queue or empty order list | Hiding a permission error as “no jobs” would look like success |
-| D-34 | Reorder when the saved design has no approved source proof | Create a new quote job with the artwork loaded. The customer still has to proof and approve. Carry-over applies only when the source proof is approved and the hash matches | D-12 carries approval only when the artwork hash is identical to an approved snapshot |
-| D-35 | Quantity change on a carried-over unpaid reorder | Re-price the job, issue a new proof version with the same artwork and updated config, and record `carried_over` again | SPEC §10 allows quantity changes. The snapshot includes config, so the hash is recomputed while the approval still describes the same artwork |
-| D-36 | Completed jobs and the active queue | Moving a job to `completed` through `advanceJob()` also sets `archived_at`. The archive lists `stage = completed` | SPEC §9.1: `archived_at` hides jobs from the active queue; completed jobs stay searchable |
-| D-37 | Catalogue reads outside a browser session | Public catalogue queries use the publishable key with no cookie session | Visitors may configure and design (D-11). RLS already allows anon to read active catalogue rows. A cookie client would fail in tests that call route handlers directly |
-| D-38 | Gallery images before `public-media` is populated | Engine PNGs are committed under `public/gallery/` and served from those paths. Database `image_path` values map onto the same files | The gallery must work on a machine with no Storage objects. The files are still produced by `layoutDesign()` |
-| D-39 | SPEC stack lists React Email; Phase 8 needs HTML mail | Transactional mail uses HTML string templates plus a text part. SMTP failures stay non-fatal | §12 requires the eight triggers, HTML is enough for a readable message, and send stays independent of a React renderer |
-| D-40 | Gallery reads when schema or rows are missing | Fall back to the local seed gallery, the same way the catalogue falls back (D-18, D-26) | Visitors must still see sample work. After migrations and seed, the database remains the source of truth |
-| D-41 | Draft carts keep the currency stored when the job was saved | Opening the cart re-prices draft jobs from current catalogue rates and writes the shop currency onto the draft order | After the INR switch, a cart must not keep showing GBP amounts |
-| D-42 | Checkout lock after a failed Razorpay attempt | If the lock is still active, ask Razorpay whether the order was paid. If it was not, unlock and allow another attempt. Closing or failing Checkout also unlocks | Localhost often never receives the failure webhook, so the 15-minute lock would otherwise block a retry |
-| D-43 | SPEC §13 specifies a light “setup sheet” look; the owner asked for modern glassmorphism | Frosted glass panels over a neutral dark base, with one orange accent on every main button; same Jost / IBM Plex pairing. Engine samples are shown on CSS material backings (vinyl, card, brass, birch) without altering the artwork. Print previews stay on a light sheet so artwork contrast stays honest. Glass turns opaque under `prefers-reduced-transparency` | PRD §12 asks for a confident accent colour driving every call to action, on a neutral base, and names no palette. Customers and staff both see the pipeline names from PRD §11 |
-| D-44 | Checkout verify waited for print PDFs, invoices and email | Mark the order paid, return, then generate files and mail after the response. Checkout also polls the order if verify is slow | A live payment succeeded while the checkout page still showed a verify error |
-| D-45 | Shop name | Customer-facing name is Platen. Digital Heroes remains the assignment issuer | The owner asked to rename the app |
-| D-46 | Cart remove versus append-only job events | Removing a draft cart item sets `archived_at` on the unpaid quote. The job row and its events stay. Cart, checkout, invoices and the admin queue ignore archived quotes | `job_events` cannot be deleted, so a hard delete of the job fails |
-| D-47 | Storefront pages waited on a fresh catalogue and gallery read every time | Keep the last catalogue and gallery in memory for 30 seconds | Product rates change rarely. A short cache cuts repeat page loads without moving prices into code |
-| D-48 | A repeat request for an approval preview | If the artwork, config and files are unchanged and the latest version is pending or approved, customers get that version back. Staff can still reissue on purpose | Preview rendering takes seconds, so a second click made v2 and cancelled the approval on v1 (SPEC §9.2 rule 6) |
-| D-49 | Mail to test accounts | The mailer refuses reserved test domains (example.com, .test and similar) and logs the message as failed with `RESERVED_ADDRESS` | Test accounts triggered real sends that bounced into the shop inbox |
-| D-50 | How an uploaded file is placed on the product | An upload becomes a design holding one image. A file within 1% of the bleed size fills the bleed, one matching the finished size fills that, and anything else keeps its proportions and is centred | One `layoutDesign()` path draws designs and uploads, so the proof matches the print file for both |
-| D-51 | When a customer can approve uploaded artwork | Staff check the file and issue the proof. Customers cannot issue or approve one while the check is outstanding | D-2 puts the staff check before approval. Replacing the artwork retires earlier proofs and locks print files again |
-| D-52 | Colour of logos and uploaded PDFs | They keep their supplied colours in the PDF. One-colour products turn them pure black | Converting without an ICC profile would shift brand colours. A stamp or engraving can only print one colour |
-| D-53 | What staff can edit in the catalogue | Prices, names, availability and discount steps, entered in normal currency and percent. Adding or deleting a material or extra stays in SQL | PRD §3 lets an administrator manage products and templates. Deleting a row could break jobs that already use it |
+| D-1 | The pipeline starts at QUOTE, but the PRD also says no quote forms | A quote is an unpaid, instantly priced job. The system creates it | Both sections can be true. Staff still see unpaid work |
+| D-2 | Approve then pay, versus ORDER before PROOF | Designs: approve, then pay. Uploads: pay, staff check, then approve | I can validate a design I generated. I cannot fully validate a customer's file |
+| D-3 | Customers get their order "files", but never production files | Customers get proofs, their own uploads and CSVs, and invoices | The production-file rule is explicit |
+| D-4 | "Score" on saved designs is never defined | I show the saved configuration and a print-readiness score out of 100 | Either reading of the word is covered |
+| D-5 | Contents says eight outcomes; the list has seven | I treated CSV merge as the eighth | It is required, and it has no line of its own |
+| D-6 | MTB boards are not defined | Handlebar race boards, fixed with cable ties | They sit beside race numbers and use the same CSV merge |
+| D-7 | Stamps are not defined | Rubber stamps, one colour, mirrored production file | A stamp die has to be mirrored to print the right way round |
+| D-8 | Currency and VAT rate are not given | INR and 20% VAT, both in settings | I started with GBP. Razorpay refused it because the account takes domestic Indian cards only |
+| D-9 | "Stripe or an equivalent" | Razorpay test mode | Stripe is invite-only for new accounts in India |
+| D-10 | Delivery charges are not mentioned | Delivery is included. The delivery amount is 0 | Checkout should have no surprise fee |
+| D-11 | A visitor may "initiate signup / first order" | Visitors can configure, price, and design. Saving, uploading, or paying needs an account | Low friction, without anonymous orders |
+| D-12 | One-click reorder versus the approval gate | Reorder copies the approved snapshot and carries the approval over | The artwork hash is unchanged, so the approval still holds |
+| D-13 | "Gallery of real work", but I had none | Engine-made samples, labelled "Sample work" | Honest, and it shows the print engine |
+| D-14 | Can one order hold several products? | Yes. Stage, proofs, and files belong to the job | The six divisions finish at different speeds |
+| D-15 | Colour standard is not named | CMYK by formula, no ICC profile, not claimed as PDF/X | An honest limit is better than a false PDF/X claim |
+| D-16 | Seed rates beyond the worked examples | Two materials and two extras per product. Worked rates kept where the spec gave them | Prices have to live in the database |
+| D-17 | Storage paths beyond production filenames | Private files live under `{account_id}/…` | RLS can check the first folder without trusting a user filename |
+| D-18 | Catalogue when Supabase is not configured | Fall back to the seed catalogue | A visitor must still be able to price a product |
+| D-19 | fitText line height is not numbered | Line height comes from the font's ascender and descender | That metric matches the Jost Bold golden sizes |
+| D-20 | Filename time zone is not named | `Europe/London` | Regenerating a file must keep the same date stamp |
+| D-21 | A line element's box does not say which edge is the line | Horizontal midline, then rotation | The box is the hit area |
+| D-22 | Keep-out tests by corners only | Also reject overlap with the keep-out rectangle | A pin hole must stay clear of ink |
+| D-23 | Template radius is stored on a 1 × 1 trim | Treat radius as a fraction of the shorter trim side | One template can open at any size |
+| D-24 | Contrast needs a background; some templates store none | Score against white | Unprinted stock is previewed as white |
+| D-25 | Uploads with no Supabase | Preview locally and say the file was not stored | A local preview is useful. A fake store is not |
+| D-26 | Keys exist, but tables do not | Fall back to seed only when the table is missing | A missing schema should not blank the shop |
+| D-27 | Accounting due date is not specified | Due date equals the invoice date | The brief gives no payment terms |
+| D-28 | Proof review with no saved job | Local watermarked preview. Approve stays off | The review screen can be checked without a fake approval |
+| D-29 | Copies per CSV row has no default | Default 1. A CSV job still cannot exceed 500 items | One piece per row is the usual race-number case |
+| D-30 | CSV merge with no schema | Parse and preview locally. Store nothing | Same reason as the local proof preview |
+| D-31 | One main PNG for a multi-row CSV job | The main PNG is the first included row | A 500-page PNG is not a useful single file |
+| D-32 | Settings read denied to the service role | Use seed currency and VAT | A missing grant must not blank pricing |
+| D-33 | Dashboard read denied | Show the grant failure | An empty queue would look like success |
+| D-34 | Reorder from a design with no approved proof | Load the artwork. The customer still proofs it | The approval gate is never skipped |
+| D-35 | Quantity change on a carried-over reorder | Re-price, issue a new version, carry the approval again | The artwork did not change |
+| D-36 | When a completed job leaves the queue | Completing a job also archives it | Finished work should leave the live board |
+| D-37 | Catalogue reads with no session | Use the publishable key and no cookie | Visitors may configure and design |
+| D-38 | Gallery paths before Storage is filled | Commit the engine PNGs under `public/gallery/` | The gallery must work with no uploaded objects |
+| D-39 | Spec lists React Email | HTML string templates plus a text part | The eight mail triggers need a readable message, not a React renderer |
+| D-40 | Gallery when schema is missing | Fall back to the seed gallery | Same reason as the catalogue fallback |
+| D-41 | Draft carts kept the old currency | Opening the cart re-prices from current rates | After the INR switch, a cart must not keep showing GBP |
+| D-42 | Checkout lock after a failed payment | Ask Razorpay whether it was paid. If not, unlock | Localhost often never receives the failure webhook |
+| D-43 | Look of the storefront | Dark glass, one orange accent, Jost and IBM Plex | The PRD asks for one accent on a neutral base, and names no palette |
+| D-44 | Checkout waited for print files and email | Mark paid, return, then generate files and mail | A live payment succeeded while the page still showed a verify error |
+| D-45 | Shop name | Customer-facing name is Platen | I wanted a name that belongs to the product, not the assignment issuer |
+| D-46 | Cart remove versus append-only job events | Archive the unpaid quote. Keep the job and its events | Job events cannot be deleted |
+| D-47 | Storefront re-read the catalogue on every visit | Keep the last catalogue and gallery for 30 seconds | Rates change rarely. Pages should not wait on the same read |
+| D-48 | A second click on Get my proof | Return the current version if nothing changed | A second click was creating v2 and cancelling the approval on v1 |
+| D-49 | Mail to test accounts | Refuse reserved test domains and log the failure | Test accounts were bouncing mail into the shop inbox |
+| D-50 | How an uploaded file sits on the product | Treat the upload as a one-image design | One layout path draws designs and uploads, so proof and print match |
+| D-51 | When a customer can approve an upload | Staff check the file and issue the proof first | Uploaded files need a human check before approval |
+| D-52 | Colour of logos and uploaded PDFs | Keep supplied colours. One-colour products print black | Converting without an ICC profile would shift brand colours |
+| D-53 | What staff can edit in the catalogue | Prices, names, availability, and discount steps | Deleting a material or extra could break jobs that already use it |
 
 ---
 
-## D-1 — Quote without a quote form
+## The PRD ambiguities
 
-**Ambiguity.** PRD §11 starts the production pipeline at `QUOTE`. PRD §5 says the platform is transactional: "no quote forms, no waiting."
+### D-1 — Quote without a quote form
 
-**Decision.** A quote is a job the system creates when a customer saves a valid configuration and price. It is unpaid. There is no quote-request form, no staff pricing step, and no waiting for a human to reply.
+**What was unclear.** The pipeline starts at QUOTE. The pricing section says there are no quote forms and no waiting.
 
-**Why.** Both PRD sections can be true at once. Staff still see unpaid work in the queue. Customers still get an instant price.
+**What I chose.** A quote is a job created when a customer saves a valid configuration and price. It is unpaid. Nobody fills in a form, and nobody waits for a person to reply.
 
----
+**Why.** Both sections can be true at once. Staff still see unpaid work. Customers still get an instant price.
 
-## D-2 — Approve-then-pay versus ORDER before PROOF
+### D-2 — Approve then pay, versus ORDER before PROOF
 
-**Ambiguity.** PRD §1 tells the customer to design or upload, approve a proof, then pay. PRD §11 lists the pipeline as `QUOTE → ORDER → ARTWORK → PROOF → PRODUCTION → COMPLETED`, which puts payment (ORDER) before proof.
+**What was unclear.** The overview says design or upload, approve a proof, then pay. The pipeline puts ORDER before PROOF.
 
-**Decision.**
+**What I chose.**
 
-- In-browser designs: the customer approves the proof, then pays. After payment the system can move `order → artwork → proof` in one transaction, because approval already exists.
-- Uploaded artwork: the customer may pay before approval. Staff check the file, then the proof is approved.
-- Print-ready files unlock only when the current proof is approved **and** the order is paid.
+- In-browser designs: approve, then pay.
+- Uploaded artwork: pay, staff check the file, then the customer approves the proof.
+- Print files unlock only when the current proof is approved and the order is paid.
 
-**Why.** Designs the engine can validate can be instant. Uploaded files cannot be fully validated by the customer alone, so staff check them after payment. The approval gate in PRD §8 still holds: files stay locked until approval.
+**Why.** I can validate a design the engine made. I cannot fully validate a file the customer uploaded, so a person checks it. The approval gate still holds.
 
----
+### D-3 — Customer "files" versus production files
 
-## D-3 — Customer "files" versus production files
+**What was unclear.** Accounts should give customers their orders' files. The customer dashboard says they never see production files.
 
-**Ambiguity.** PRD §9 says the customer can access every past order, its status, and its files. PRD §10 says the customer never sees production files.
+**What I chose.** Customers get watermarked proofs, their own uploads and CSVs, and invoices. Print-ready PDFs, PNGs, and the production bucket are admin only.
 
-**Decision.** Customers receive watermarked proofs, their own uploads and CSVs, and invoices. Print-ready PDFs, PNGs, per-row CSV artwork, and the `production` storage bucket are admin only.
+**Why.** The production-file rule is explicit, so it wins. Customers still get the files they are allowed to see.
 
-**Why.** PRD §10 is explicit about production files, so it wins. PRD §9 still holds for the files a customer is allowed to see.
+### D-4 — Undefined "score"
 
----
+**What was unclear.** The customer dashboard asks for "Score / configuration of saved designs." Score is never defined.
 
-## D-4 — Undefined "score" on saved designs
+**What I chose.** I show both the saved configuration and a print-readiness score out of 100, with the reason for every deduction.
 
-**Ambiguity.** PRD §10 requires a module for "Score / configuration of saved designs." The word "score" is never defined.
+**Why.** Either reading is covered, and the score is useful: blockers stop a proof, and weaker issues lower the number.
 
-**Decision.** The dashboard shows both the saved configuration and a print-readiness score out of 100, with the reason for every deduction (`SPEC.md` §7.6).
+### D-5 — Eight outcomes versus seven listed
 
-**Why.** Either reading of the PRD is covered. The score is useful: blockers prevent a proof, and weaker issues lower the number without blocking.
+**What was unclear.** The contents page says eight outcomes. The objectives list seven.
 
----
+**What I chose.** I built the seven listed outcomes, and treated CSV variable-data merge as the eighth.
 
-## D-5 — Eight outcomes versus seven listed
+**Why.** CSV merge is required and has no line of its own. That matches the contents page without inventing a feature.
 
-**Ambiguity.** The PRD contents page says "The eight outcomes you must deliver." PRD §2 lists seven: pricing engine, web-to-print designer, flexible product logic, print-file output, accounts and reorder, production dashboard, and outstanding UI/UX.
+### D-6 — Undefined MTB boards
 
-**Decision.** Build the seven listed outcomes. Treat the print-file engine's CSV variable-data merge (PRD §7) as the eighth.
+**What was unclear.** The brief names MTB boards and never defines the product.
 
-**Why.** CSV merge is a required production feature with no line of its own in §2. Counting it as the eighth outcome matches the contents page without inventing a feature the PRD does not ask for.
+**What I chose.** Mountain-bike race number boards that fix to handlebars with cable ties.
 
----
+**Why.** They sit beside race numbers, share the CSV merge, and need keep-outs for the cable-tie holes.
 
-## D-6 — Undefined MTB boards
+### D-7 — Undefined stamps
 
-**Ambiguity.** PRD §1 and §4 name "MTB boards" as a division and never define the product.
+**What was unclear.** The brief names stamps and never defines the product.
 
-**Decision.** MTB boards are mountain-bike race number boards that fix to handlebars with cable ties.
+**What I chose.** Rubber stamps: one colour, with a mirrored production file. The customer's proof stays readable and says the production file is mirrored.
 
-**Why.** They sit beside race and event numbers, share the same CSV merge, and need keep-outs for the cable-tie holes.
+**Why.** A print house in this brief makes rubber stamps, and a stamp die must be mirrored.
 
----
+### D-8 — Currency and VAT
 
-## D-7 — Undefined stamps
+**What was unclear.** The brief asks for VAT-inclusive totals and a Xero-ready export. It names neither a currency nor a VAT rate.
 
-**Ambiguity.** PRD §1 and §4 name "stamps" as a division and never define the product.
+**What I chose.** I started with GBP and 20% VAT. After the Razorpay test, I kept 20% VAT and switched to INR. Both values live in settings. Money is stored as integer paise.
 
-**Decision.** Stamps are rubber stamps: one colour (mono), with a mirrored production file. The customer's proof stays readable and notes that the production file is mirrored.
+**Why.** VAT and Xero suggested a UK-style start. Holding the values in settings let me switch currency without changing the formula.
 
-**Why.** A print house in this brief makes rubber stamps. A stamp die must be mirrored so the impression reads correctly.
+**What happened.** On 30 December 2026 a GBP test payment of £4.48 was refused: international cards are not allowed, and the account accepts domestic Indian cards only. I multiplied every seed rate and setup fee by 100. The pricing formula did not change. I never show one currency and charge another.
 
----
+### D-9 — Stripe or an equivalent
 
-## D-8 — Currency and VAT rate
+**What was unclear.** The brief asks for Stripe or an equivalent PCI-compliant provider.
 
-**Ambiguity.** PRD §5 requires VAT-inclusive totals and a Xero-ready export. It does not name a currency or a VAT rate.
+**What I chose.** Razorpay in test mode, behind a payment interface. Card details never touch this server.
 
-**Decision.** Start with GBP and 20% VAT. After the Phase 0 Razorpay test, keep 20% VAT and switch currency to INR. Both values live in `settings`, not in code. Money is stored as integer minor units (paise).
+**Why.** The brief allows an equivalent. Stripe is invite-only for new accounts in India, and a selection build cannot depend on an invite. Razorpay gives test mode, hosted checkout, signed verification, and webhooks.
 
-**Why.** "VAT" and "Xero" suggested a UK-style start. Holding the values in settings let Phase 0 switch currency without a formula change.
+### D-10 — Delivery charges
 
-**Phase 0 result.** On 30 December 2026 a local Razorpay test order in GBP (`£4.48`) was refused: `International Card Not Allowed` / the business accepts domestic (Indian) card payments only. Currency is now INR. Every seed rate and setup fee was multiplied by 100. The pricing formula did not change.
+**What was unclear.** The brief does not mention delivery charges, shipping methods, or couriers.
 
----
+**What I chose.** Delivery is included in the displayed price. Orders store a delivery amount of 0.
 
-## D-9 — Stripe or an equivalent
+**Why.** Checkout should have no surprises. A zero delivery line leaves room to charge later without inventing rates the brief never gave.
 
-**Ambiguity.** PRD §5 asks for "Stripe or an equivalent PCI-compliant provider via an integrated checkout."
+### D-11 — Visitor signup and first order
 
-**Decision.** Use Razorpay in test mode, behind a `PaymentProvider` interface. Card details never touch this server. Checkout uses Razorpay Checkout; the server verifies the payment signature and the webhook HMAC.
+**What was unclear.** A visitor may initiate signup or a first order. The brief does not say whether they may save, upload, or pay without an account.
 
-**Why Razorpay over Stripe.**
-
-- The PRD allows an equivalent PCI-compliant provider.
-- Stripe accounts are invite-only for new accounts in India ([Stripe support](https://support.stripe.com/questions/stripe-accounts-are-invite-only-in-india), checked 30 December 2026). A trainee selection build cannot depend on an invite.
-- Razorpay supports test mode, hosted checkout, signed payment verification, and webhooks, which is what `SPEC.md` §9.3 needs.
-- The `PaymentProvider` interface keeps a later Stripe (or other) adapter possible without rewriting checkout.
-
-**Phase 0 result.** International payments were not available on this Razorpay merchant. The GBP test was refused, so D-8 switched to INR. See `SPEC.md` §9.4.
-
----
-
-## D-10 — Delivery charges
-
-**Ambiguity.** The PRD does not mention delivery charges, shipping methods, or courier integration.
-
-**Decision.** Delivery is included in the displayed price. Orders have a `delivery_minor` column, seeded and stored as `0`. Courier integration is out of scope.
-
-**Why.** PRD §5 asks for "no surprises" at checkout. A zero delivery line keeps the schema ready if a later version charges for delivery, without inventing rates the brief never gave.
-
----
-
-## D-11 — Visitor "initiate signup / first order"
-
-**Ambiguity.** PRD §3 lets a public visitor "initiate signup / first order." It does not say whether a visitor may save, upload, or pay without an account.
-
-**Decision.** Visitors may browse, configure, price, and design. The draft lives in local storage. Saving a job, uploading artwork, or paying requires an account. The draft survives signup and is attached to the new account.
+**What I chose.** Visitors may browse, configure, price, and design. The draft lives in the browser. Saving, uploading, or paying needs an account. The draft survives signup.
 
 **Why.** Lowest friction for a first visit, without anonymous orders that cannot be tied to a customer, a proof log, or an invoice.
 
----
+### D-12 — One-click reorder versus the approval gate
 
-## D-12 — One-click reorder versus the approval gate
+**What was unclear.** Customers must reorder from saved artwork without redesigning. Print files unlock only after a proof is approved.
 
-**Ambiguity.** PRD §9 requires one-click reorder from saved artwork without redesigning. PRD §8 says print-ready files unlock only once a proof is approved.
+**What I chose.** Reorder copies the approved snapshot as version 1 of a new job, records a carried-over approval, and goes to checkout at the current price. Editing the artwork creates a new version that needs a new approval. Quantity may change.
 
-**Decision.** Reorder copies the approved snapshot as v1 of a new job, records a `carried_over` approval, and goes straight to checkout at the current price. Editing the artwork creates v2, which needs a new approval. Changing quantity is allowed. CSV jobs keep their rows unless the customer uploads a new CSV.
+**Why.** The artwork hash is identical, so the previous approval still describes what will be printed. The gate is never skipped.
 
-**Why.** The artwork hash is identical, so the previous approval still describes what will be printed. The gate is never skipped: the new job still has an approved proof whose hash matches the snapshot.
+### D-13 — Gallery of real work
 
----
+**What was unclear.** The brief asks for a gallery of real work. This assignment has no print-house photography.
 
-## D-13 — Gallery of real work
+**What I chose.** Gallery items are made with this platform's own print engine and labelled "Sample work."
 
-**Ambiguity.** PRD §12 requires "a gallery of real work organised by product family." This assignment has no existing print-house photography.
+**Why.** Honest labelling, and the gallery shows the engine rather than stock photos.
 
-**Decision.** Gallery items are produced with this platform's own print engine and labelled "Sample work."
+### D-14 — Several products on one order
 
-**Why.** Honest labelling, and the gallery demonstrates the engine rather than stock photos the PRD's visual direction also rejects.
+**What was unclear.** The brief talks about orders and jobs without saying whether one checkout can hold several products.
 
----
+**What I chose.** Yes. An order has many jobs. Stage, proofs, and print files belong to the job.
 
-## D-14 — Several products on one order
+**Why.** The six divisions run on different machines at different speeds. One payment can still produce jobs that finish independently.
 
-**Ambiguity.** The PRD talks about orders and jobs without saying whether one checkout can hold several products.
+### D-15 — Colour standard
 
-**Decision.** Yes. An order has many jobs. The pipeline stage, proof versions, and print files belong to the job, not the order.
+**What was unclear.** The brief asks for production-ready PDF and PNG, with bleed and resolution per product. It names no colour standard, ICC profile, or PDF/X.
 
-**Why.** The six divisions run on different machines at different speeds. One customer payment can still produce several jobs that finish independently. Filenames include the job number (`J1`, `J2`) because one order may hold two jobs of the same product type.
+**What I chose.** CMYK products use CMYK values converted by formula, with no ICC profile. I do not claim PDF/X. Mono products use black only.
 
----
+**Why.** An honest production limit is better than a false PDF/X claim. An ICC step can be added later without changing the design document.
 
-## D-15 — Colour standard
+### D-45 — Shop name
 
-**Ambiguity.** PRD §7 requires high-resolution, production-ready PDF and PNG with bleed and resolution per product type. It does not name a colour standard, ICC profile, or PDF/X.
+**What was unclear.** The brief does not name the shop.
 
-**Decision.** CMYK products use CMYK values converted by formula, with no ICC profile. The output is not claimed as PDF/X. Mono products use black only. Images in design PDFs are embedded in RGB; that limit is listed in the README.
+**What I chose.** The customer-facing name is Platen. Digital Heroes remains the assignment issuer.
 
-**Why.** An honest production limit is better than a false PDF/X claim. An ICC conversion step can be added in the renderer later without changing the design document or `layoutDesign()`.
-
----
-
-## D-16 — Seed values the spec does not fully number
-
-**Ambiguity.** `SPEC.md` §6.2 gives size, bleed, safe area, dpi, colour, and CSV flags. §6.3 gives worked rates for labels, race numbers, and stamps. It does not give keep-out millimetres, second-material rates, or option prices for every product.
-
-**Decision.** Seed two materials and two options per product. Keep the first-material rates from §6.3 where they exist (labels 1600, race 900, stamps 100000). Race numbers offer a “Safety pins” option at 30000 so the §6.3 race rows can be entered. Pin-hole keep-outs are 10 × 10 mm, inset 6 mm from each trim corner. MTB cable-tie keep-outs are 14 × 10 mm, inset 8 mm. MTB, trophy, and laser base rates and setup fees are chosen starting values in `supabase/seed.sql`.
-
-**Why.** Prices and geometry must live in the database. Phase 2 can change a rate by editing seed or the admin form without a code change.
+**Why.** The live site should read as a product, not as a homework label.
 
 ---
 
-## D-17 — Storage path layout
+## Other choices I made during the build
 
-**Ambiguity.** Production filenames are specified. Artwork, proof, and invoice object paths are not.
+These were not contradictions in the PRD. They were silences I had to close so the app could run.
 
-**Decision.** Private customer objects use `{account_id}/{generated_id}`. Production objects use the order-number folders in `SPEC.md` §8.3. `public-media` holds catalogue paths. Signed URLs last 5 minutes.
+### D-16 — Seed values the brief does not number
 
-**Why.** RLS can allow a row when `is_member` of the first folder, and generated ids avoid user filenames (`SPEC.md` §14.2).
+I seed two materials and two extras per product. Where a worked rate exists, I kept it. Pin-hole keep-outs are 10 × 10 mm. MTB cable-tie keep-outs are 14 × 10 mm. Other starting rates live in `supabase/seed.sql`.
 
----
+Prices and geometry must live in the database. Admin can change a rate without a code change.
 
-## D-18 — Local catalogue fallback and settings reads
+### D-17 — Storage paths
 
-**Ambiguity.** `SPEC.md` says sizes and prices live in the database, never in code. Phase 1 also left `/api/v1/*` returning 503 without Supabase. Phase 2 still has to let a visitor configure and price (D-11), including on a machine with no project keys. Customers have no RLS policy on `settings`.
+Private customer files use `{account_id}/{generated_id}`. Production files use order-number folders. Signed URLs last 5 minutes.
 
-**Decision.** When `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is missing, catalogue pages and `GET /api/v1/products`, `GET /api/v1/products/:slug`, and `POST /api/v1/price` use a local copy of `supabase/seed.sql`. When Supabase is configured, those routes read divisions, products, materials, options, and tiers from the database. VAT and currency are read from `settings` with the service role if `SUPABASE_SECRET_KEY` is set; otherwise the seed defaults INR and 20% apply. Other `/api/v1` routes still require Supabase.
+RLS can allow a row from the first folder, and generated ids avoid user filenames.
 
-**Why.** The live price must work before a reviewer has created a project, and the charged price must still be recomputed on the server from catalogue rates. The local copy is a fallback, not a second price list: once the database is connected, seed edits in SQL are what the shop uses.
+### D-18, D-26, D-32, D-40 — Fallbacks when the database is missing
 
----
+If Supabase is missing, a table is missing, or settings cannot be read, the shop uses the seed catalogue, currency, VAT, and gallery. Dashboards do not invent orders. Once the database is connected, it is the source of truth.
 
-## D-19 — fitText line height and vertical placement
+A reviewer must still be able to price a product. An empty admin queue must not hide a permission error.
 
-**Ambiguity.** `SPEC.md` §7.4 starts at “the size whose line height fits the box” and does not name the line-height metric. It also does not say where the fitted line sits vertically in the box.
+### D-19 — Text fitting
 
-**Decision.** Line height is `(font.ascender − font.descender) / unitsPerEm`. The fitted line is vertically centred in the element box. Horizontal alignment follows the element’s `left` | `centre` | `right`.
+Line height is `(ascender − descender) / unitsPerEm`. The fitted line is vertically centred. With Jost Bold, an 80 mm box starts at 156.94 pt, which matches the golden sizes I used while building.
 
-**Why.** With Jost Bold, that line height is 1.445 em. An 80 mm box then starts at 156.94 pt, which is the §7.4 golden for `7` and `1042`. Cap height or a 1 em line would miss those values.
+### D-20 — Filename time zone
 
----
+Approval dates in production filenames use `Europe/London`, so a regenerated file keeps the same date stamp.
 
-## D-20 — Filename approval date time zone
+### D-21 to D-24 — Geometry and contrast
 
-**Ambiguity.** `SPEC.md` §8.3 says `Date` is the proof approval date in the business time zone, and does not name the zone.
+A line is the horizontal midline of its box. Keep-out checks reject overlap, not only corners. Template radius scales with the shorter trim side. Missing backgrounds are scored against white.
 
-**Decision.** Use `Europe/London`.
+### D-25, D-28, D-30 — Local checks without a database
 
-**Why.** D-8 treats the business as UK-style. Holding one zone keeps regenerated filenames stable.
+Upload preview, proof preview, and CSV preview can run locally. They do not claim that a file, proof, or CSV was stored.
 
----
+### D-27 — Accounting due date
 
-## D-21 — Shape line geometry
+The export uses the invoice date as the due date. Inventing net-30 terms would be a business rule the brief never stated.
 
-**Ambiguity.** A shape element has `x, y, w, h` and `kind: 'line'`. The spec does not say whether the line is a diagonal, a top edge, or a midline.
+### D-29 and D-31 — CSV quantity and files
 
-**Decision.** Draw the horizontal midline of the box, then apply the element rotation around the centre.
+Copies per row default to 1. A CSV job cannot exceed 500 items. The main PNG is the first included row. The main PDF holds every row as a page.
 
-**Why.** The box is the selectable area. A midline rule is the usual meaning of a line tool with a height.
+### D-33 to D-36 — Dashboards, reorder, archive
 
----
+A denied dashboard read shows the grant failure. Reorder carries approval only from a matching approved snapshot. A quantity change reissues the proof and carries the approval again. Completing a job archives it.
 
-## D-22 — Keep-out overlap beyond corners
+### D-37 to D-39 — Public reads, gallery files, email
 
-**Ambiguity.** SPEC §7.3 says the four rotated corners must stay inside the safe area and outside keep-outs. A wide text box can still cover a pin-hole keep-out while all four corners sit outside that hole.
+Public catalogue reads use the publishable key. Gallery PNGs are committed in the repo. Transactional mail is HTML plus text, and a mail failure does not undo payment or proof work.
 
-**Decision.** Keep the corner tests. Also refuse a design when the rotated element overlaps a keep-out rectangle.
+### D-41 to D-44 — Cart, checkout, and look
 
-**Why.** Keep-outs exist so pins and cable ties do not punch through ink. Corner-only tests would allow that.
+Opening the cart re-prices draft jobs in the shop currency. A failed Razorpay attempt unlocks checkout after I confirm the order was not paid. The storefront uses a dark glass look with one orange accent. Checkout marks the order paid first, then generates files and sends mail.
 
----
+### D-46 to D-49 — Cart, cache, proofs, test mail
 
-## D-23 — Template corner radius units
+Removing a cart item archives the unpaid quote and keeps its events. Catalogue and gallery reads are cached for 30 seconds. A repeat proof request returns the current version if nothing changed. Mail to reserved test domains is refused.
 
-**Ambiguity.** Seed templates store `"radius": 0.08` on a trim of `{ "w": 1, "h": 1 }`. The spec does not say whether that radius is already millimetres.
+### D-50 to D-53 — Uploads, logos, and admin catalogue
 
-**Decision.** When converting a template, treat radius as a fraction of `min(trim.w, trim.h)`.
-
-**Why.** Positions are fractions of the safe area so one template works at any size. Radius has to scale the same way.
+An upload becomes a one-image design, so proof and print use the same layout path. Staff check an upload and issue the proof before the customer can approve it. Logos and uploaded PDFs keep their supplied colours, except on one-colour products. Staff can edit prices, names, availability, and discounts. Adding or deleting a material or extra stays in SQL, because deleting a row could break jobs that already use it.
 
 ---
 
-## D-24 — Contrast against a null background
+## Still open at submission
 
-**Ambiguity.** SPEC §7.6 deducts when text contrast against the background is below 3:1. Some templates set `background.colour` to null.
-
-**Decision.** Score contrast against `#FFFFFF` when the background is null.
-
-**Why.** A missing fill still prints on the substrate. White is the preview stand-in used elsewhere in the designer.
-
----
-
-## D-25 — Upload preview without Supabase
-
-**Ambiguity.** SPEC §7.5 stores uploads in Supabase. Phase 4 must still run on a machine with no project keys.
-
-**Decision.** If Storage is not configured, inspect the file on `POST /api/v1/uploads/preview` and return `stored: false`. The designer says the file was not stored.
-
-**Why.** A local preview is useful. Claiming a successful upload would be false.
-
----
-
-## D-26 — Catalogue fallback when the live schema is missing
-
-**Ambiguity.** D-18 falls back to seed only when Supabase keys are absent. A machine can have keys while `public.divisions` is still missing.
-
-**Decision.** If a catalogue or template query fails because the table is not in the schema cache, use the seed copy. Permission errors, empty results after migration, and other query failures still surface.
-
-**Why.** Visitors must still configure and price (D-11). Hiding a real database error after migrations exist would be worse than a temporary seed fallback.
-
----
-
-## D-27 — Accounting due date
-
-**Ambiguity.** SPEC §9.5 requires a DueDate column and does not give payment terms.
-
-**Decision.** Export the invoice date as the due date.
-
-**Why.** Inventing net-30 terms would be a business rule the brief never stated.
-
----
-
-## D-28 — Local proof preview
-
-**Ambiguity.** Proof approval needs a stored version. Phase 5 still has to be exercisable when schema is missing.
-
-**Decision.** `/proofs/preview` draws the local draft with the proof watermark and toggles. Approve stays disabled.
-
-**Why.** The review UI can be checked without pretending a proof was stored or approved.
-
----
-
-## D-29 — Copies per row
-
-**Ambiguity.** SPEC §8.4 sets quantity to included rows × copies per row and does not give a default or a separate product maximum.
-
-**Decision.** Copies per row defaults to 1. A CSV job still cannot exceed 500 items.
-
-**Why.** One piece per row is the usual list. §6.2 already caps quantity at 500 when a CSV is attached.
-
----
-
-## D-30 — Local CSV preview
-
-**Ambiguity.** Phase 6 must be exercisable when schema is missing.
-
-**Decision.** `/csv/preview` and the designer CSV panel parse and validate locally. They do not store a CSV or create print files.
-
-**Why.** Same reason as D-28: the merge path can be checked without pretending Storage or `jobs` exist.
-
----
-
-## D-31 — Main PNG for CSV jobs
-
-**Ambiguity.** SPEC §8.3 shows `J1-PRINT.png` beside per-row files. A 500-row job has no single raster of every piece.
-
-**Decision.** The main PNG is the first included row. Per-row PNGs are the production rasters. The main PDF contains every row as a page, split if it would exceed 50 MB.
-
-**Why.** Staff still get a named main file, and the per-row files remain the print source for variable data.
-
----
-
-## D-32 — Settings fallback when the service role is denied
-
-**Ambiguity.** D-18 reads VAT from `settings` with the service role. A connected project can deny that read with `42501` before grants are in place.
-
-**Decision.** Treat a missing `settings` table or `42501` as a cue to use the seed currency and VAT. Other settings query errors still surface.
-
-**Why.** Visitors must still configure, design, and preview CSV merge. Once grants exist, the database remains the source of truth.
-
----
-
-## D-33 — Dashboard reads when the service role is denied
-
-**Ambiguity.** D-32 lets catalogue settings fall back when the service role gets `42501`. Dashboards cannot invent orders, jobs, or users.
-
-**Decision.** If a dashboard query returns `42501`, show that grant failure. Do not render an empty state.
-
-**Why.** An empty queue would hide a live access problem.
-
----
-
-## D-34 — Reorder from a saved design without an approved source proof
-
-**Ambiguity.** SPEC §10 puts Reorder on saved designs as well as past jobs. D-12 carries approval only from an approved snapshot.
-
-**Decision.** If the saved design has an approved source proof whose hash matches, reorder follows D-12. Otherwise the platform creates a quote job with the artwork loaded and the customer proofs it.
-
-**Why.** The approval gate is never skipped.
-
----
-
-## D-35 — Quantity change after a carried-over reorder
-
-**Ambiguity.** SPEC §10 allows changing quantity on reorder. The proof snapshot includes config, so a quantity change changes the snapshot hash.
-
-**Decision.** Re-price the unpaid quote, insert a new proof version with the same artwork and the new config, mark the previous version superseded, and record `carried_over`.
-
-**Why.** Print still comes from an approved snapshot whose hash matches. Artwork did not change, so a fresh customer approval is not required.
-
----
-
-## D-36 — When a completed job leaves the active queue
-
-**Ambiguity.** SPEC §9.1 says `archived_at` hides jobs from the active queue. It does not say who sets that timestamp.
-
-**Decision.** `advanceJob()` sets `archived_at` when the target stage is `completed`. The archive lists completed jobs.
-
-**Why.** Staff should not keep finished work on the live board. Files stay downloadable from the job page.
-
----
-
-## D-37 — Catalogue reads without a cookie session
-
-**Ambiguity.** Catalogue loaders previously used the cookie-backed user client. Route tests call handlers without a Next.js request store, and visitors have no session.
-
-**Decision.** Public catalogue queries use the publishable key and no cookie session.
-
-**Why.** RLS already lets anon read active catalogue rows. Configure, price, and design validation stay available to visitors (D-11).
-
----
-
-## D-38 — Gallery images without Storage objects
-
-**Ambiguity.** `gallery_items.image_path` points at `public-media`. A reviewer machine may have no uploaded objects.
-
-**Decision.** Commit the engine-made PNGs under `public/gallery/` and map `gallery/…` paths onto those files.
-
-**Why.** The public gallery still shows sample work (D-13) without pretending Storage has been filled.
-
----
-
-## D-39 — HTML email without React Email
-
-**Ambiguity.** SPEC §3 lists React Email templates. SPEC §12 lists eight triggers and requires HTML-capable mail that never fails the triggering action.
-
-**Decision.** Render HTML and text from string templates in `src/server/email/templates.ts`. Keep nodemailer. Do not fail payment, proof, or pipeline work when SMTP fails.
-
-**Why.** The eight triggers need a readable HTML message and a text fallback. A React Email renderer is not required for that contract.
-
----
-
-## D-40 — Gallery fallback when schema is missing
-
-**Ambiguity.** Gallery rows live in Postgres. Phase 8 still has to show a public gallery when keys or migrations are absent.
-
-**Decision.** Use the local seed gallery when Supabase is missing, the table is missing, or stored specs cannot open the configurator.
-
-**Why.** Same reason as D-18 and D-26: visitors can browse before a project is fully applied.
-
----
-
-## D-46 — Cart remove keeps the audit trail
-
-**Ambiguity.** Customers need to drop an unpaid item. `job_events` is append-only, and deleting a job cascades into those rows.
-
-**Decision.** Cart remove sets `archived_at` on a draft quote. The job and its events stay. Cart, checkout, invoices, and the active admin queue ignore archived quotes.
-
-**Why.** The audit trigger is there so paid work cannot lose its history. Hiding an unpaid quote is enough for the cart.
-
----
-
-## Remaining open items
-
-- Test login emails and passwords are created at submission time and sent in the handover email. They are not stored in this repository.
-
----
-
-## How to add a decision
-
-When the build hits a new silence or contradiction:
-
-1. Add the next `D-n` row to the table.
-2. Write the ambiguity, the decision, and why.
-3. If the PRD and the spec disagree, follow the PRD and say so here.
+- Customer and admin test logins are created for handover and sent in the submission email. They are not stored in this repository.

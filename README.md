@@ -1,22 +1,60 @@
-# Platen: web-to-print platform
+# Platen
 
-Transactional web-to-print platform for a print house with six divisions: labels and stickers, race and event numbers, MTB boards, stamps, trophies, and laser-cut work.
+Platen is a web-to-print platform for a print house with six divisions: labels and stickers, race and event numbers, MTB boards, stamps, trophies, and laser-cut work.
 
-Customers configure, design, proof, pay, track, and reorder online. Staff run every job from quote to production in one console. The storefront is meant to feel modern and Shopify-grade, and to produce real production files rather than stop at an artwork upload.
+Customers configure a product, design it in the browser or upload finished artwork, approve a proof, pay, track the job, and reorder. Staff run every job from quote to production in one console, then download print-ready files.
 
-This repository is the Digital Heroes selection assignment (PRD Level 2, v1.0, March 2026). Build rules live in [`SPEC.md`](./SPEC.md). Ambiguity resolutions live in [`DECISIONS.md`](./DECISIONS.md). The data model lives in [`docs/SCHEMA.md`](./docs/SCHEMA.md).
+Where a product rule was left open, the choice is recorded in [`DECISIONS.md`](./DECISIONS.md). The data model is in [`docs/SCHEMA.md`](./docs/SCHEMA.md).
 
-**Status:** built and deployed at [platen-rose.vercel.app](https://platen-rose.vercel.app). Payments run in Razorpay test mode, in INR. The phase notes in [`docs/`](./docs) record how each part was built.
+**Live site:** [https://platen-rose.vercel.app](https://platen-rose.vercel.app)
+
+Payments run in Razorpay test mode, in INR. No real money is taken.
 
 ---
 
-## Product summary
+## Live site
 
-A visitor can browse the six divisions, use the instant-price calculator, and design in the browser. Saving, uploading, or paying needs an account. The draft survives signup.
+Use one window for the customer path, and another for admin.
 
-A design is stored as JSON in millimetres. One shared function, `layoutDesign()`, turns it into positioned shapes. The browser preview, the proof, the print PDF, and the print PNG all draw that same output, so what is approved matches what is printed.
+1. Open the [home page](https://platen-rose.vercel.app). Pick a division, set a size, and watch the VAT-inclusive price update.
+2. Design in the browser, or upload a PDF, SVG, or PNG. Stay inside the print area.
+3. Get a proof, approve it or request changes, then pay with the test card below.
+4. Sign in as the customer and check orders, proofs, saved designs, invoices, and reorder.
+5. Sign in as admin. Move a job through the pipeline and download the print files.
 
-Out of scope: subscriptions or recurring billing, quote-request forms, live Xero API calls, corporate account screens, a mobile app, and courier integration. The schema and API leave room for the items the PRD wants later.
+### Razorpay test card
+
+Use this only on the live site or a local copy that has Razorpay **test** keys. These cards fail in live mode.
+
+| Field | Value |
+|---|---|
+| Card number | `4100 2800 0000 1007` |
+| Network | Visa debit, domestic India |
+| Expiry | Any future date, for example `12/30` |
+| CVV | Any 3 digits, for example `123` |
+| Name | Any name |
+| OTP | Any 4 to 10 digits, for example `1234` |
+
+After Pay, Razorpay shows a mock bank page. An OTP of 4 to 10 digits succeeds. An OTP shorter than 4 digits fails.
+
+If that card is refused, use Mastercard `5555 5100 0008 1006` with the same expiry, CVV, and OTP rules. Do not use an international test card. This merchant account accepts domestic Indian cards only.
+
+Designed jobs must be approved before payment. Uploaded artwork can be paid for first; staff then check the file and issue a proof.
+
+---
+
+## What the platform does
+
+- **Catalogue.** Six parameter-driven products. Size, material, orientation, extras, and quantity are configured, not sold as one SKU per size.
+- **Pricing.** Instant per-unit prices, automatic volume discounts, and VAT-inclusive totals. The server recalculates the price at checkout.
+- **Designer.** Templates, text, fonts, colours, logos, and move / resize / rotate, locked to the print area. Text can shrink to fit, with tracking and min/max size.
+- **Uploads.** Finished PDF, SVG, or PNG artwork, checked before it is stored.
+- **Proofs.** Numbered versions, approve or request changes, and a log of who decided which version and when. Print files stay locked until the latest proof is approved.
+- **Print files.** Server-side PDF and PNG with bleed, named and foldered by order. CSV jobs produce one file per row.
+- **Accounts.** Order history, saved designs, invoices, and one-click reorder.
+- **Admin.** Searchable job queue, pipeline stages, file download, products, templates, users, reports, archive, and a Xero-ready accounting export.
+
+Out of scope: subscriptions, quote-request forms, live Xero API calls, corporate account screens, a mobile app, and courier booking.
 
 ---
 
@@ -24,95 +62,61 @@ Out of scope: subscriptions or recurring billing, quote-request forms, live Xero
 
 | Layer | Choice |
 |---|---|
-| App | Next.js 16 (App Router), React, TypeScript `strict` |
-| Styling | Tailwind CSS, with design tokens as CSS variables |
-| Data, auth, files | Supabase: Postgres, Auth, private Storage buckets |
-| Designer canvas | Konva with react-konva, loaded only on the designer route |
-| Text geometry | opentype.js 2.x, using TTF files in the repo |
-| PDF | pdf-lib 1.17 |
-| PNG | @resvg/resvg-js 2.6 |
-| PDF upload previews | pdfjs-dist with @napi-rs/canvas |
-| CSV | papaparse |
-| Validation | Zod, shared by client and server |
+| App | Next.js 16, React, TypeScript `strict` |
+| Styling | Tailwind CSS |
+| Data, auth, files | Supabase: Postgres, Auth, private Storage |
+| Designer | Konva, loaded only on the designer route |
+| Text geometry | opentype.js, with TTF files in the repo |
+| PDF / PNG | pdf-lib, @resvg/resvg-js |
+| PDF upload preview | pdfjs-dist with @napi-rs/canvas |
 | Payments | Razorpay test mode |
-| Email | nodemailer over SMTP, with HTML string templates (D-39) |
+| Email | nodemailer over SMTP |
 | Tests | Vitest |
 | Hosting | Vercel |
 
-Next.js 16 uses `proxy.ts` exporting `proxy`, not `middleware.ts`.
+Next.js 16 uses `proxy.ts`, not `middleware.ts`.
 
 ---
 
-## Architecture invariants
+## How it is built
 
-- `src/core` is pure TypeScript: no React, Next.js, Supabase, or I/O. The browser and the server share pricing, layout, fitting, constraints, and preflight, so the live price matches the charged price and the preview matches print.
-- `layoutDesign()` is the single source of positioned shapes for preview, proof, print PDF, and print PNG.
-- `priceJob()` runs in the browser for the live price and again on the server. The server never trusts a price sent by the client.
-- Job stage changes only through `advanceJob()`. Illegal moves return 409.
-- Print files are created only from an approved proof snapshot, never from the working design. Files unlock only when the latest proof is approved, its hash matches, and the order is paid.
-- Money is integer minor units. Geometry is millimetres. Names carry unit suffixes (`Mm`, `Pt`, `Px`, `Minor`).
-- Every table and storage bucket has RLS. Server pages, actions, and API routes call `requireUser()` or `requireAdmin()`. `proxy.ts` is convenience, not security.
-- A request for another customer's record returns 404, not 403.
-- Customers never receive print-ready files. The `production` bucket is admin only.
-- Secrets never use a `NEXT_PUBLIC_` prefix. Never commit secret values.
-
-Folder layout:
+- `src/core` is pure TypeScript. Pricing, layout, fitting, and preflight run in the browser and again on the server.
+- `layoutDesign()` is the single source of positioned shapes for the preview, the proof, the print PDF, and the print PNG.
+- The server never trusts a price, role, stage, or approval sent by the client.
+- Job stage changes only through `advanceJob()`.
+- Print files are created only from an approved proof snapshot.
+- Money is integer minor units. Geometry is millimetres.
+- Every table and storage bucket has row-level security. Another customer's record returns 404.
+- Customers never receive print-ready files.
 
 ```
-src/
-  app/                 routes, including api/v1 and webhooks
-  core/                pure TypeScript
-  server/              auth, services, rendering, payments, email
-  components/
-supabase/              migrations, seed.sql
-assets/fonts/
-tests/                 unit, integration
+src/app          routes, including api/v1 and webhooks
+src/core         pure TypeScript
+src/server       auth, rendering, payments, email
+src/components
+supabase         migrations and seed.sql
+assets/fonts
+tests            unit and integration
 docs/SCHEMA.md
 ```
 
 ---
 
-## Local setup
+## Run it locally
 
-1. Copy names from [`.env.example`](./.env.example) into `.env.local`. Fill values in `.env.local` only. Never commit `.env.local` or any other file that holds credentials.
-2. Install dependencies:
+1. Copy names from [`.env.example`](./.env.example) into `.env.local`. Put values only in `.env.local`.
+2. Install and start:
 
    ```bash
    npm install
-   ```
-
-3. Run the app:
-
-   ```bash
    npm run dev
    ```
 
-   Open [http://localhost:3000](http://localhost:3000), [http://localhost:3000/calculator](http://localhost:3000/calculator), [http://localhost:3000/gallery](http://localhost:3000/gallery), [http://localhost:3000/design/draft?product=race-event-numbers](http://localhost:3000/design/draft?product=race-event-numbers), [http://localhost:3000/proofs/preview](http://localhost:3000/proofs/preview), [http://localhost:3000/csv/preview?product=race-event-numbers](http://localhost:3000/csv/preview?product=race-event-numbers), and [http://localhost:3000/phase0](http://localhost:3000/phase0). The catalogue, instant price, gallery, visitor designer, local proof preview, and local CSV merge work without a migrated schema. Phase 0 print and PDF-preview checks also run without credentials. Payment and email routes return 503 until keys are set. Saving a job, storing an upload, attaching a stored CSV, or paying needs Supabase with migrations applied.
+3. Open [http://localhost:3000](http://localhost:3000).
 
-4. Run the checks:
+The catalogue, calculator, gallery, visitor designer, local proof preview, and local CSV merge work without a migrated database. Saving, uploading, paying, and the dashboards need Supabase.
 
-   ```bash
-   npm run typecheck
-   npm test
-   npm run lint
-   npm run build
-   ```
-
-   `npm test` runs Vitest. There are no automated browser tests; SPEC lists Playwright, and it was not added.
-
-   Optional Phase 0 spike (writes PDF, PNG, preview, and a report under `artifacts/phase0/`):
-
-   ```bash
-   npm run phase0:spike
-   ```
-
-   Optional Phase 3 print files (writes race, stamp, and label PDF/PNG under `artifacts/phase3/`):
-
-   ```bash
-   npm run phase3:print
-   ```
-
-Apply migrations in this order, then `supabase/seed.sql`, once a Supabase project exists:
+Apply migrations in filename order, then `supabase/seed.sql`:
 
 1. `supabase/migrations/20261230120000_phase1_schema.sql`
 2. `supabase/migrations/20261230120100_phase1_rls_storage.sql`
@@ -122,9 +126,16 @@ Apply migrations in this order, then `supabase/seed.sql`, once a Supabase projec
 6. `supabase/migrations/20261230190000_inr_fallback.sql`
 7. `supabase/migrations/20261230200000_platen_brand.sql`
 
-Until those keys are in `.env.local`, the storefront uses the same seed catalogue and gallery locally.
+Checks:
 
-Required environment variable **names** (values stay out of git). Comments live in `.env.example`:
+```bash
+npm run typecheck
+npm test
+npm run lint
+npm run build
+```
+
+Environment variable names, with no values:
 
 ```
 NEXT_PUBLIC_SITE_URL=
@@ -146,66 +157,15 @@ CRON_SECRET=
 
 ---
 
-## Test logins
-
-Create submission-only customer and admin accounts at handover time. Put the emails and passwords in the submission email, not in this repository. This README lists placeholders only.
-
-| Role | Email | Password | What the account should contain |
-|---|---|---|---|
-| Customer | `customer@example.test` *(replace at submission; not a live login)* | *(set at submission; not stored here)* | Orders in several stages, an active proof, a saved design, and an invoice |
-| Admin | `admin@example.test` *(replace at submission; not a live login)* | *(set at submission; not stored here)* | A populated queue, a ready 50-row CSV job, and report data |
-
-Do not reuse personal passwords. Do not invent credentials in git.
-
-Razorpay test-mode payment details belong in the submission notes after Phase 0 confirms the merchant account. They are not stored here.
-
----
-
-## What works
-
-- **Shop:** six divisions, instant VAT-inclusive prices, a calculator and a gallery of engine-made samples.
-- **Artwork:** design in the browser with templates, logos, text size limits and letter spacing, or upload a finished PDF, SVG or PNG. Both print through `layoutDesign()`.
-- **Proofs:** numbered versions, approve or request changes, and a log of who decided and when. Designed jobs are approved before payment. Uploaded jobs are paid for, checked by staff, then approved (D-2).
-- **CSV merge:** column mapping, row checks, a sample-row proof and one print file per row.
-- **Print files:** PDF and PNG with bleed, unlocked only by an approved proof and a paid order. Admin only.
-- **Accounts:** orders, proofs, saved designs, invoices and one-click reorder.
-- **Admin:** job pipeline, artwork replacement, print runs, prices, extras, volume discounts, templates, users, reports and the accounting export.
-
-### Checked on the live site
-
-| Check | Status |
-|---|---|
-| Vercel deployment and Supabase project | Done |
-| Razorpay test payment | Done in INR. GBP was refused on 30 December 2026 because the merchant account takes domestic Indian cards only (D-8) |
-| Email through SMTP | Sending. Reserved test addresses are refused on purpose (D-49) |
-
----
-
-## What the owner must configure
-
-Use a **new** Vercel account and a **new** Supabase project. Do not reuse a personal or existing one.
-
-1. **Supabase project** — Postgres, Auth, and Storage. Apply migrations in filename order, including `20261230160000_phase7_grants_reports.sql` and `20261230180000_phase8_gallery_specs.sql`, then `supabase/seed.sql`.
-2. **Supabase Auth email** — set custom SMTP **and** turn off "Confirm email". Built-in Supabase mail only delivers to the project team, at about 2 messages per hour, so a reviewer's signup email would never arrive.
-3. **SMTP for app email** — a verified domain, or a provider that allows a verified single sender. Resend's `resend.dev` sender only delivers to your own address.
-4. **Razorpay test mode** — key id, key secret, and webhook secret.
-5. **Storage and uploads** — private buckets `artwork`, `proofs`, `invoices`, `production`; public-read `public-media`. Cap uploads at 25 MB. Free Supabase storage is 1 GB total and 50 MB per file.
-6. **Vercel** — environment variables, `INTERNAL_SECRET` for the print worker, `CRON_SECRET` for keep-alive. Add a daily cron that runs a small database query so a free Supabase project does not pause after a week of inactivity.
-7. **Native packages** — keep resvg and napi-canvas in `serverExternalPackages`; include fonts through `outputFileTracingIncludes`.
-8. **Test logins and seed data** — customer and admin accounts as in the table above, created only for submission.
-9. **Handover** — live URL, repo access, both logins, and a five-step tour, emailed to the address in the PRD. Keep passwords out of git history.
-
----
-
 ## Known limits
 
-- PDFs use CMYK values converted by formula, with no ICC profile. Output is not claimed as PDF/X (D-15).
-- Images and uploaded PDFs keep the colours they were supplied in; they are not converted to CMYK. One-colour products are the exception and print black only (D-52).
-- AI and EPS files are stored but cannot be proofed automatically. Staff replace them with a PDF from the job page.
-- Delivery is included in the price; `delivery_minor` is 0 (D-10).
-- Gallery images are engine-made samples labelled "Sample work" (D-13).
-- Invoice PDFs in test mode are marked "TEST MODE: not a valid tax invoice".
-- Currency is INR after the Phase 0 Razorpay test refused GBP.
+- Print PDFs use CMYK values converted by formula, with no ICC profile. The output is not claimed as PDF/X.
+- Logos and uploaded PDFs keep the colours they were supplied in. One-colour products print black only.
+- AI files can be stored, but they are not proofed automatically. Staff replace them with a PDF from the job page.
+- Delivery is included in the price.
+- Gallery images are made with this engine and labelled "Sample work".
+- Test-mode invoices are marked "TEST MODE: not a valid tax invoice".
+- Currency is INR. A GBP test payment was refused because the Razorpay merchant account accepts domestic Indian cards only.
 
 ---
 
@@ -213,17 +173,7 @@ Use a **new** Vercel account and a **new** Supabase project. Do not reuse a pers
 
 | File | Purpose |
 |---|---|
-| [`SPEC.md`](./SPEC.md) | Build spec |
-| [`DECISIONS.md`](./DECISIONS.md) | PRD ambiguities and the decisions made on them |
+| [`DECISIONS.md`](./DECISIONS.md) | Product decisions and why they were made |
 | [`docs/SCHEMA.md`](./docs/SCHEMA.md) | Tables, relationships, RLS, storage |
-| [`docs/PHASE0.md`](./docs/PHASE0.md) | Phase 0 local proofs and blocked live checks |
-| [`docs/PHASE1.md`](./docs/PHASE1.md) | Phase 1 foundations, RLS, and permission tests |
-| [`docs/PHASE2.md`](./docs/PHASE2.md) | Phase 2 catalogue, pricing, and storefront |
-| [`docs/PHASE3.md`](./docs/PHASE3.md) | Phase 3 layout, fitText, and print engine |
-| [`docs/PHASE4.md`](./docs/PHASE4.md) | Phase 4 designer, constraints, uploads, and score |
-| [`docs/PHASE5.md`](./docs/PHASE5.md) | Phase 5 proofs, checkout, pipeline, invoices |
-| [`docs/PHASE6.md`](./docs/PHASE6.md) | Phase 6 CSV merge, print worker, ZIP |
-| [`docs/PHASE7.md`](./docs/PHASE7.md) | Phase 7 customer and admin dashboards |
-| [`docs/PHASE8.md`](./docs/PHASE8.md) | Phase 8 gallery, motion, email, accessibility |
+| [`SPEC.md`](./SPEC.md) | Build notes used while making the app |
 | [`.env.example`](./.env.example) | Environment variable names only |
-| [`.cursor/rules/project.mdc`](./.cursor/rules/project.mdc) | Always-on project rules |

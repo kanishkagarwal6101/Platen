@@ -38,7 +38,7 @@ Copy this table into `DECISIONS.md`. The PRD says that resolving ambiguity is pa
 | D-5 | Contents says "eight outcomes"; §2 lists seven | Build the seven. Treat the print-file engine's CSV merge (§7) as the eighth | It is a required feature with no line of its own in §2 |
 | D-6 | "MTB boards" is not defined | Mountain-bike race number boards that fix to handlebars with cable ties | Sits naturally beside race numbers and uses the same CSV merge |
 | D-7 | "Stamps" is not defined | Rubber stamps: one colour, with a mirrored production file | A print house makes rubber stamps, and a stamp die must be mirrored |
-| D-8 | Currency and VAT rate not given | GBP and 20% VAT, both held in settings | "VAT" and "Xero" suggest a UK-style business. See section 9.4 for the INR fallback |
+| D-8 | Currency and VAT rate not given | INR and 20% VAT, both held in settings. Started as GBP; Razorpay refused the GBP test because the merchant accepts domestic Indian cards only | `SPEC.md` §9.4: refused GBP → INR and every rate/setup fee × 100 |
 | D-9 | "Stripe or an equivalent" | Razorpay in test mode, behind a `PaymentProvider` interface | Stripe is invite-only for new accounts in India |
 | D-10 | Delivery charges not mentioned | Delivery is included in the price; `delivery_minor` exists on orders and is 0 | "No surprises" at checkout |
 | D-11 | §3 lets a visitor "initiate signup / first order" | Visitors can configure, price and design. Saving, uploading or paying needs an account, and the draft survives signup | Lowest friction without anonymous orders |
