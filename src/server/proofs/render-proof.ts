@@ -4,6 +4,7 @@ import { Resvg } from "@resvg/resvg-js";
 import type { Design } from "@/core/layout/design";
 import { layoutDesign } from "@/core/layout/layout-design";
 import { fontFilePath, loadFontMap } from "@/server/fonts";
+import type { PrintImages } from "@/server/rendering/print-images";
 import { layoutToSvg } from "@/server/rendering/print-svg";
 
 const PROOF_DPI = 96;
@@ -58,6 +59,7 @@ export function renderProofPng(args: {
   bleed?: boolean;
   safe?: boolean;
   fields?: Readonly<Record<string, string>>;
+  images?: PrintImages;
 }): { pngBytes: Uint8Array; widthPx: number; heightPx: number } {
   const laid = layoutDesign({
     design: args.design,
@@ -69,7 +71,7 @@ export function renderProofPng(args: {
     throw new Error(laid.issues[0]?.message ?? "Could not lay out the proof.");
   }
   const svg = withProofMarks(
-    layoutToSvg(laid.layout, { dpi: PROOF_DPI, cutLine: false }),
+    layoutToSvg(laid.layout, { dpi: PROOF_DPI, cutLine: false, images: args.images }),
     laid.layout.pageWidthMm,
     laid.layout.pageHeightMm,
     {

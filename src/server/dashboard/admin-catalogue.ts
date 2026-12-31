@@ -127,40 +127,67 @@ export async function updateAdminProduct(
   }
 }
 
+/** Scoped to the product in the URL, and never reports success for a write that did nothing. */
+async function saveCatalogueRow(
+  table: "materials" | "product_options" | "price_tiers",
+  productId: string,
+  rowId: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const { data, error } = await createServiceSupabase()
+    .from(table)
+    .update(patch)
+    .eq("id", rowId)
+    .eq("product_id", productId)
+    .select("id")
+    .maybeSingle();
+  throwIfDbUnavailable(error);
+  if (error?.code === "23505") {
+    throw new PipelineError(
+      409,
+      "DUPLICATE_TIER",
+      "Another discount already starts at that quantity.",
+    );
+  }
+  if (error) {
+    throw new PipelineError(500, "SAVE_FAILED", "Could not save the change.");
+  }
+  if (!data) {
+    throw new PipelineError(404, "NOT_FOUND", "Not found.");
+  }
+}
+
 export async function updateAdminMaterial(
+  productId: string,
   input: z.infer<typeof materialPatchSchema>,
 ): Promise<void> {
-  const supabase = createServiceSupabase();
   const patch: Record<string, unknown> = {};
   if (input.name) patch.name = input.name;
   if (typeof input.ratePerCm2 === "number") patch.rate_per_cm2 = input.ratePerCm2;
   if (typeof input.active === "boolean") patch.active = input.active;
-  const updated = await supabase.from("materials").update(patch).eq("id", input.id);
-  throwIfDbUnavailable(updated.error);
+  await saveCatalogueRow("materials", productId, input.id, patch);
 }
 
 export async function updateAdminOption(
+  productId: string,
   input: z.infer<typeof optionPatchSchema>,
 ): Promise<void> {
-  const supabase = createServiceSupabase();
   const patch: Record<string, unknown> = {};
   if (input.label) patch.label = input.label;
   if (typeof input.pricePerUnit === "number") patch.price_per_unit = input.pricePerUnit;
   if (typeof input.isDefault === "boolean") patch.is_default = input.isDefault;
   if (typeof input.active === "boolean") patch.active = input.active;
-  const updated = await supabase.from("product_options").update(patch).eq("id", input.id);
-  throwIfDbUnavailable(updated.error);
+  await saveCatalogueRow("product_options", productId, input.id, patch);
 }
 
 export async function updateAdminTier(
+  productId: string,
   input: z.infer<typeof tierPatchSchema>,
 ): Promise<void> {
-  const supabase = createServiceSupabase();
   const patch: Record<string, unknown> = {};
   if (typeof input.minQty === "number") patch.min_qty = input.minQty;
   if (typeof input.discountBp === "number") patch.discount_bp = input.discountBp;
-  const updated = await supabase.from("price_tiers").update(patch).eq("id", input.id);
-  throwIfDbUnavailable(updated.error);
+  await saveCatalogueRow("price_tiers", productId, input.id, patch);
 }
 
 export async function listAdminTemplates() {
@@ -224,6 +251,9 @@ export async function updateAdminTemplate(
   if (typeof input.active === "boolean") patch.active = input.active;
   const updated = await supabase.from("templates").update(patch).eq("id", templateId);
   throwIfDbUnavailable(updated.error);
+  if (updated.error) {
+    throw new PipelineError(500, "SAVE_FAILED", "Could not save the template.");
+  }
 }
 
 export async function listAdminGallery() {

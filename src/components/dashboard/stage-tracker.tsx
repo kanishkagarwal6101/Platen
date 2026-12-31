@@ -1,14 +1,8 @@
 import { jobTracker } from "@/core/pipeline/tracker";
 import type { JobStage } from "@/core/pipeline/stages";
 
-export function StageTracker({
-  stage,
-  audience = "customer",
-}: {
-  stage: JobStage;
-  audience?: "staff" | "customer";
-}) {
-  const steps = jobTracker(stage, audience);
+export function StageTracker({ stage }: { stage: JobStage }) {
+  const steps = jobTracker(stage);
   return (
     <ol className="grid gap-y-1 sm:auto-cols-fr sm:grid-flow-col sm:gap-y-0">
       {steps.map((step, index) => {
@@ -35,8 +29,8 @@ export function StageTracker({
                 done
                   ? "border-ok bg-[#1d4a40] text-ok"
                   : current
-                    ? "border-white bg-white text-[#0a0d18] shadow-[0_0_18px_rgb(138_220_255/0.8)]"
-                    : "border-white/25 bg-[#1a1d2b] text-muted"
+                    ? "border-accent bg-accent text-on-accent"
+                    : "border-white/25 bg-[#1d1f24] text-muted"
               }`}
             >
               {done ? "✓" : index + 1}

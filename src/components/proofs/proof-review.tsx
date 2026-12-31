@@ -1,5 +1,6 @@
 "use client";
 
+import { proofStatusWords } from "@/core/pipeline/status-words";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -86,7 +87,7 @@ export function ProofReview(props: ProofReviewProps) {
       }),
     });
     if (!response.ok) {
-      setNotice("Could not render the artwork preview.");
+      setNotice("Could not draw the proof.");
       return;
     }
     const blob = await response.blob();
@@ -113,7 +114,7 @@ export function ProofReview(props: ProofReviewProps) {
         "error" in body &&
         typeof (body as { error?: { message?: string } }).error?.message === "string"
           ? (body as { error: { message: string } }).error.message
-          : "Could not approve this artwork.";
+          : "Could not approve this proof.";
       setNotice(message);
       return;
     }
@@ -144,7 +145,7 @@ export function ProofReview(props: ProofReviewProps) {
       setNotice(message);
       return;
     }
-    setNotice("Changes requested. Edit the artwork and issue the next version.");
+    setNotice("Changes requested. The next version will appear under Proofs in your account.");
   }
 
   const guides = [
@@ -161,12 +162,12 @@ export function ProofReview(props: ProofReviewProps) {
     >
       <div>
         <h1 className="text-5xl text-ink">
-          {props.localPreview ? "Artwork preview" : "Check your artwork"}
+          {props.localPreview ? "Proof preview" : "Review your proof"}
         </h1>
         <p className="mt-3 text-muted">
           {props.version ? `Version ${props.version} · ` : ""}
           {props.widthMm} × {props.heightMm} mm
-          {props.status ? ` · ${props.status}` : ""}
+          {props.status ? ` · ${proofStatusWords(props.status)}` : ""}
         </p>
       </div>
 
@@ -195,16 +196,16 @@ export function ProofReview(props: ProofReviewProps) {
                 <img
                   id="proof-preview"
                   src={localSrc}
-                  alt="Watermarked artwork preview"
+                  alt="Watermarked proof"
                   className="max-h-[65vh] w-auto max-w-full rounded-md"
                 />
               ) : (
-                <p className="text-muted">No preview is available yet.</p>
+                <p className="text-muted">No proof is available yet.</p>
               )}
             </div>
             {props.mirrorNote ? (
               <p className="mt-4 text-sm text-muted">
-                The production file for this stamp is mirrored. This preview stays readable.
+                The production file for this stamp is mirrored. This proof stays readable.
               </p>
             ) : null}
           </div>
@@ -216,7 +217,7 @@ export function ProofReview(props: ProofReviewProps) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={props.contactSheetUrl}
-                alt="CSV contact sheet preview"
+                alt="Proof of sample CSV rows"
                 className="mt-4 w-full rounded-2xl"
               />
             </div>
@@ -298,7 +299,7 @@ export function ProofReview(props: ProofReviewProps) {
                     onClick={() => void approve()}
                     className="btn btn-primary min-h-12"
                   >
-                    Approve this artwork
+                    Approve proof
                   </button>
                   <div className="border-t border-white/10 pt-4">
                     <label className="text-sm text-muted" htmlFor="proof-changes">

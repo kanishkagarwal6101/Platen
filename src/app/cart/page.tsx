@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ShellHeader } from "@/components/ui/shell-header";
 import { ConfigMissing } from "@/components/ui/config-missing";
 import { RemoveJobButton } from "@/components/cart/remove-job-button";
+import { proofStatusWords } from "@/core/pipeline/status-words";
 import { formatMinor } from "@/core/money";
 import { requireUser } from "@/server/auth/session";
 import { getSupabasePublicConfig } from "@/server/env";
@@ -67,13 +68,15 @@ export default async function CartPage() {
                     </p>
                   </div>
                   <p
-                    className={`badge mt-4 ${job.proofStatus === "approved" ? "badge-ok" : "badge-warn"}`}
+                    className={`badge mt-4 ${job.proofStatus === "approved" || (job.artworkSource === "upload" && job.canPay) ? "badge-ok" : "badge-warn"}`}
                   >
-                    {job.proofStatus === "approved"
-                      ? "Artwork approved"
-                      : job.proofStatus
-                        ? "Waiting for your approval"
-                        : "Not approved yet"}
+                    {job.proofStatus
+                      ? proofStatusWords(job.proofStatus)
+                      : job.artworkSource === "upload"
+                        ? job.canPay
+                          ? "Artwork uploaded"
+                          : "Artwork needed"
+                        : "No proof yet"}
                   </p>
                   {job.payBlock ? (
                     <p className="mt-3 text-sm text-warn">{job.payBlock}</p>
@@ -81,27 +84,27 @@ export default async function CartPage() {
                   {job.artworkSource === "upload" && job.canPay ? (
                     <p className="mt-3 text-sm text-muted">
                       You can pay for uploaded artwork now. We check the file, then you
-                      approve the preview.
+                      approve the proof.
                     </p>
                   ) : null}
                   <div className="mt-5 flex flex-wrap items-center gap-3">
                     {job.proofId && job.proofStatus !== "approved" ? (
                       <Link href={`/proofs/${job.proofId}`} className="btn btn-primary">
-                        Review and approve
+                        Review proof
                       </Link>
                     ) : null}
                     {job.proofId || job.canPay ? (
                       <Link href={`/design/${job.id}`} className="btn btn-glass">
-                        Edit design
+                        {job.artworkSource === "upload" ? "Change artwork" : "Edit design"}
                       </Link>
                     ) : (
                       <Link href={`/design/${job.id}`} className="btn btn-primary">
-                        Finish and approve
+                        {job.artworkSource === "upload" ? "Upload artwork" : "Finish and get proof"}
                       </Link>
                     )}
                     {job.proofId && job.proofStatus === "approved" ? (
                       <Link href={`/proofs/${job.proofId}`} className="btn btn-glass">
-                        View approved artwork
+                        View approved proof
                       </Link>
                     ) : null}
                     <RemoveJobButton jobId={job.id} />
@@ -124,7 +127,7 @@ export default async function CartPage() {
                 </Link>
               ) : (
                 <p className="mt-5 border-t border-white/10 pt-4 text-sm text-warn">
-                  Approve the artwork for every item, then you can check out.
+                  Finish the items marked above, then you can check out.
                 </p>
               )}
             </aside>

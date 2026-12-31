@@ -4,7 +4,6 @@ import { requireAdminApi } from "@/server/auth/session";
 import { jsonError } from "@/server/http/auth-response";
 import { handlePipelineRouteError } from "@/server/http/pipeline-response";
 import { createProofVersion } from "@/server/proofs/create-proof";
-import { createServiceSupabase } from "@/server/supabase/admin-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,11 +21,6 @@ export async function POST(
     if (!parsed.success) {
       return jsonError(404, "NOT_FOUND", "Not found.");
     }
-    const supabase = createServiceSupabase();
-    await supabase
-      .from("jobs")
-      .update({ needs_staff_check: false })
-      .eq("id", parsed.data);
     const created = await createProofVersion({
       jobId: parsed.data,
       actorId: admin.id,

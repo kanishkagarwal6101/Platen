@@ -59,6 +59,15 @@ export async function loadAdminJobDetail(jobId: string) {
       .order("decided_at");
     proofViews.push({ ...proof, decisions: decisions ?? [] });
   }
+  // PRD §8: the log has to say who approved which version, not only when.
+  const deciderIds = [
+    ...new Set(proofViews.flatMap((proof) => proof.decisions.map((row) => row.decided_by))),
+  ];
+  const { data: deciders } =
+    deciderIds.length > 0
+      ? await supabase.from("profiles").select("id, full_name").in("id", deciderIds)
+      : { data: [] };
+  const deciderNames = new Map((deciders ?? []).map((row) => [row.id, row.full_name]));
   const { data: events } = await supabase
     .from("job_events")
     .select("id, actor_id, type, from_stage, to_stage, note, created_at")
@@ -91,7 +100,13 @@ export async function loadAdminJobDetail(jobId: string) {
       email,
     },
     payments: payments ?? [],
-    proofs: proofViews,
+    proofs: proofViews.map((proof) => ({
+      ...proof,
+      decisions: proof.decisions.map((row) => ({
+        ...row,
+        decidedByName: deciderNames.get(row.decided_by) || "Unnamed account",
+      })),
+    })),
     events: events ?? [],
     assets: signedAssets,
   };

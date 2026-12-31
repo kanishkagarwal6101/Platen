@@ -9,6 +9,9 @@ export type PdfPreviewResult = {
   pngBytes: Uint8Array;
   widthPx: number;
   heightPx: number;
+  /** Unrounded page size, for placing the page at its true scale. */
+  widthPt: number;
+  heightPt: number;
   pageCount: number;
 };
 
@@ -37,6 +40,7 @@ function looksLikePdf(bytes: Uint8Array): boolean {
 export async function renderPdfPreview(
   pdfBytes: Uint8Array,
   scale = 1.5,
+  options: { background?: string } = {},
 ): Promise<PdfPreviewResult> {
   if (pdfBytes.byteLength === 0) {
     throw new PdfPreviewError("EMPTY_FILE", "The upload is empty.");
@@ -95,12 +99,15 @@ export async function renderPdfPreview(
       canvas: canvas as unknown as HTMLCanvasElement,
       canvasContext: canvasContext as unknown as CanvasRenderingContext2D,
       viewport,
+      ...(options.background ? { background: options.background } : {}),
     }).promise;
 
     return {
       pngBytes: canvas.toBuffer("image/png"),
       widthPx: canvas.width,
       heightPx: canvas.height,
+      widthPt: viewport.width / scale,
+      heightPt: viewport.height / scale,
       pageCount: pdf.numPages,
     };
   } finally {

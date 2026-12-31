@@ -1,26 +1,21 @@
 "use client";
 
-import { useState } from "react";
-
-type Material = {
-  id: string;
-  name: string;
-  rate_per_cm2: number;
-  active: boolean;
-};
-type Option = {
-  id: string;
-  label: string;
-  price_per_unit: number;
-  active: boolean;
-};
-type Tier = { id: string; min_qty: number; discount_bp: number };
+import { useState, type ReactNode } from "react";
+import {
+  MaterialEditRow,
+  OptionEditRow,
+  TierEditRow,
+  type MaterialRow,
+  type OptionRow,
+  type TierRow,
+} from "@/components/admin/catalogue-rows";
 
 export function ProductEditor({
   productId,
   name,
   active,
   configJson,
+  currency,
   materials,
   options,
   tiers,
@@ -29,9 +24,10 @@ export function ProductEditor({
   name: string;
   active: boolean;
   configJson: string;
-  materials: Material[];
-  options: Option[];
-  tiers: Tier[];
+  currency: string;
+  materials: MaterialRow[];
+  options: OptionRow[];
+  tiers: TierRow[];
 }) {
   const [productName, setProductName] = useState(name);
   const [productActive, setProductActive] = useState(active);
@@ -57,22 +53,6 @@ export function ProductEditor({
       setNotice("Could not save the product. Existing jobs keep their snapshot.");
       return;
     }
-    window.location.reload();
-  }
-
-  async function saveMaterial(material: Material) {
-    await fetch(`/api/v1/admin/products/${productId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        material: {
-          id: material.id,
-          name: material.name,
-          ratePerCm2: material.rate_per_cm2,
-          active: material.active,
-        },
-      }),
-    });
     window.location.reload();
   }
 
@@ -115,47 +95,48 @@ export function ProductEditor({
         </button>
         {notice ? <p className="text-sm text-danger">{notice}</p> : null}
       </section>
-      <section className="glass p-5 sm:p-6">
-        <h3 className="text-lg">Materials</h3>
-        <ul className="mt-3 grid gap-3">
-          {materials.map((material) => (
-            <li key={material.id} className="text-sm">
-              {material.name} · {material.rate_per_cm2} / cm² ·{" "}
-              {material.active ? "active" : "inactive"}
-              <button
-                type="button"
-                className="ml-3 underline"
-                onClick={() =>
-                  void saveMaterial({ ...material, active: !material.active })
-                }
-              >
-                Toggle active
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="glass p-5 sm:p-6">
-        <h3 className="text-lg">Options</h3>
-        <ul className="mt-3 grid gap-2 text-sm">
-          {options.map((option) => (
-            <li key={option.id}>
-              {option.label} · {option.price_per_unit} ·{" "}
-              {option.active ? "active" : "inactive"}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="glass p-5 sm:p-6">
-        <h3 className="text-lg">Tiers</h3>
-        <ul className="mt-3 grid gap-2 text-sm">
-          {tiers.map((tier) => (
-            <li key={tier.id}>
-              {tier.min_qty}+ · {tier.discount_bp} bp
-            </li>
-          ))}
-        </ul>
-      </section>
+      <p className="text-sm text-muted">
+        New prices apply to new quotes and to carts that are not paid yet. Paid orders keep
+        the price they were sold at.
+      </p>
+      <CatalogueSection title="Materials">
+        {materials.map((material) => (
+          <MaterialEditRow
+            key={material.id}
+            productId={productId}
+            material={material}
+            currency={currency}
+          />
+        ))}
+      </CatalogueSection>
+      <CatalogueSection title="Extras">
+        {options.map((option) => (
+          <OptionEditRow
+            key={option.id}
+            productId={productId}
+            option={option}
+            currency={currency}
+          />
+        ))}
+      </CatalogueSection>
+      <CatalogueSection title="Volume discounts">
+        {tiers.map((tier) => (
+          <TierEditRow key={tier.id} productId={productId} tier={tier} />
+        ))}
+      </CatalogueSection>
     </div>
+  );
+}
+
+function CatalogueSection({ title, children }: { title: string; children: ReactNode[] }) {
+  return (
+    <section className="glass p-5 sm:p-6">
+      <h3 className="text-lg">{title}</h3>
+      {children.length > 0 ? (
+        <ul className="mt-3 grid gap-3">{children}</ul>
+      ) : (
+        <p className="mt-2 text-sm text-muted">None for this product.</p>
+      )}
+    </section>
   );
 }

@@ -27,12 +27,12 @@ export default async function AccountHomePage() {
       <div className="grid gap-5">
       {home.pendingProofs.length > 0 ? (
         <section className="glass p-6">
-          <h2 className="text-2xl text-ink">Previews waiting for you</h2>
+          <h2 className="text-2xl text-ink">Active proofs</h2>
           <ul className="mt-3 grid gap-2">
             {home.pendingProofs.map((proof) => (
               <li key={proof.id}>
                 <Link href={`/proofs/${proof.id}`} className="btn btn-primary">
-                  Review version {proof.version}
+                  Review proof, version {proof.version}
                 </Link>
               </li>
             ))}
@@ -41,7 +41,7 @@ export default async function AccountHomePage() {
       ) : (
         <EmptyState
           title="Nothing waiting for approval"
-          body="When a preview is ready, it appears here first."
+          body="When a proof is ready, it appears here first."
         />
       )}
 

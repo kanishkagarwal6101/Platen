@@ -35,7 +35,7 @@ export function LocalProofPreview({ productSlug }: { productSlug: string }) {
   if (!draft) {
     return (
       <p className="px-4 py-10 text-muted">
-        Design something first, then open the artwork preview from the designer.
+        Design something first, then open the proof preview from the designer.
       </p>
     );
   }

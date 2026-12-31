@@ -81,6 +81,7 @@ export default async function ProofPage({
     <>
       <ShellHeader />
       <ProofReview
+        key={proof.id}
         proofId={proof.id}
         version={proof.version}
         status={proof.status}

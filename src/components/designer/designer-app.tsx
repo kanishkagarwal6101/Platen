@@ -11,6 +11,8 @@ import { layoutDesign } from "@/core/layout/layout-design";
 import { clampElementPose, fitDesignToTrim } from "@/core/constraints/fit-element";
 import { validateDesign } from "@/core/constraints/validate-design";
 import { scoreDesign, type ImageAssetMeta } from "@/core/preflight/score-design";
+import { editFitRules, TEXT_PT_LIMITS, TRACKING_LIMITS } from "@/core/fitting/fit-rules";
+import { fitText } from "@/core/fitting/fit-text";
 import type { FontMap } from "@/core/fitting/glyph-font";
 import type { ProductView } from "@/lib/catalogue-view";
 import { loadBrowserFontMap } from "@/lib/browser-fonts";
@@ -33,6 +35,12 @@ export type DesignerAppProps = {
   supabaseConfigured: boolean;
   jobId?: string;
   initialDesign?: Design | null;
+  /** Logos already placed in a saved design. */
+  initialAssets?: Record<string, AssetPreview>;
+  initialArtworkSource?: "designer" | "upload";
+  initialArtworkId?: string | null;
+  /** Set right after the first save, when the designer reopens on the saved item. */
+  justSaved?: boolean;
 };
 
 type AssetPreview = { url: string; widthPx: number; heightPx: number };
@@ -60,19 +68,31 @@ function emptyDesign(job: JobConfig, product: ProductView): Design {
 }
 
 const SAVED_NOTICE =
-  "Saved to your cart. Next, get your approval preview and check it before you pay.";
+  "Saved to your cart. Next, get your proof and approve it before you pay.";
+const UPLOAD_SAVED_NOTICE =
+  "Saved to your cart. You can pay now. We check your file, then email you a proof to approve.";
+
+function assetUrl(assetId: string): string {
+  return `/api/v1/assets/${assetId}/image`;
+}
 
 function bootDesigner(args: {
   product: ProductView;
   job: JobConfig;
   templates: DesignerTemplate[];
   initialDesign?: Design | null;
+  initialAssets?: Record<string, AssetPreview>;
+  initialArtworkSource?: "designer" | "upload";
+  initialArtworkId?: string | null;
+  isSavedJob: boolean;
   rules: { safeMm: number; keepouts: ProductView["config"]["print"]["keepouts"] };
 }): {
   design: Design;
   placeholders: Record<string, string>;
   templateId: string | null;
   artworkSource: "designer" | "upload";
+  artworkId: string | null;
+  assets: Record<string, AssetPreview>;
   notice: string | null;
   panel: Panel;
 } {
@@ -82,18 +102,17 @@ function bootDesigner(args: {
     shape: args.job.shape,
     ...(args.job.shape === "rounded" ? { radius: 4 } : {}),
   };
-  if (args.initialDesign) {
+  if (args.initialDesign || args.isSavedJob) {
+    const uploaded = args.initialArtworkSource === "upload";
     return {
-      design: args.initialDesign,
+      design: args.initialDesign ?? emptyDesign(args.job, args.product),
       placeholders: {},
       templateId: null,
-      artworkSource: "designer",
-      notice:
-        typeof window !== "undefined" &&
-        new URLSearchParams(window.location.search).get("saved") === "1"
-          ? SAVED_NOTICE
-          : null,
-      panel: "tools",
+      artworkSource: uploaded ? "upload" : "designer",
+      artworkId: args.initialArtworkId ?? null,
+      assets: args.initialAssets ?? {},
+      notice: null,
+      panel: uploaded ? "upload" : "tools",
     };
   }
   const draft = readLocalDraft();
@@ -103,16 +122,31 @@ function bootDesigner(args: {
       { w: args.job.widthMm, h: args.job.heightMm, shape: args.job.shape },
       args.rules,
     );
+    const uploaded = draft.artworkSource === "upload" && Boolean(draft.artworkAssetId);
+    // The file was checked against the old size, so it has to be sent again.
+    const resized =
+      uploaded &&
+      (draft.job.widthMm !== args.job.widthMm || draft.job.heightMm !== args.job.heightMm);
+    const keepUpload = uploaded && !resized;
+    const assets: Record<string, AssetPreview> = {};
+    for (const [id, size] of Object.entries(draft.assets ?? {})) {
+      if (!id.startsWith("local-")) {
+        assets[id] = { ...size, url: assetUrl(id) };
+      }
+    }
     return {
       design: fitted.design,
       placeholders: draft.placeholders,
       templateId: draft.templateId,
-      artworkSource: draft.artworkSource,
-      notice:
-        fitted.scaledIds.length > 0
+      artworkSource: keepUpload ? "upload" : "designer",
+      artworkId: keepUpload ? (draft.artworkAssetId ?? null) : null,
+      assets,
+      notice: resized
+        ? "The size changed, so upload your artwork again at the new size."
+        : fitted.scaledIds.length > 0
           ? "Some elements were scaled to fit the current size."
           : null,
-      panel: "tools",
+      panel: uploaded ? "upload" : "tools",
     };
   }
   const uploadOpen =
@@ -126,6 +160,8 @@ function bootDesigner(args: {
       placeholders: placeholderTexts(applied),
       templateId: first.id,
       artworkSource: "designer",
+      artworkId: null,
+      assets: {},
       notice: null,
       panel: uploadOpen ? "upload" : "tools",
     };
@@ -135,6 +171,8 @@ function bootDesigner(args: {
     placeholders: {},
     templateId: null,
     artworkSource: "designer",
+    artworkId: null,
+    assets: {},
     notice: null,
     panel: uploadOpen ? "upload" : "tools",
   };
@@ -148,6 +186,10 @@ export function DesignerApp({
   supabaseConfigured,
   jobId,
   initialDesign,
+  initialAssets,
+  initialArtworkSource,
+  initialArtworkId,
+  justSaved = false,
 }: DesignerAppProps) {
   const router = useRouter();
   const [fonts, setFonts] = useState<FontMap | null>(null);
@@ -166,9 +208,23 @@ export function DesignerApp({
         job,
         templates,
         initialDesign,
+        initialAssets,
+        initialArtworkSource,
+        initialArtworkId,
+        isSavedJob: Boolean(jobId),
         rules,
       }),
-    [initialDesign, job, product, rules, templates],
+    [
+      initialArtworkId,
+      initialArtworkSource,
+      initialAssets,
+      initialDesign,
+      job,
+      jobId,
+      product,
+      rules,
+      templates,
+    ],
   );
   const [design, setDesign] = useState<Design>(boot.design);
   const [placeholders, setPlaceholders] = useState<Record<string, string>>(
@@ -179,13 +235,22 @@ export function DesignerApp({
   const [history, setHistory] = useState<Design[]>([]);
   const [future, setFuture] = useState<Design[]>([]);
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  const [notice, setNotice] = useState<string | null>(boot.notice);
+  const [notice, setNotice] = useState<string | null>(
+    justSaved
+      ? boot.artworkSource === "upload"
+        ? UPLOAD_SAVED_NOTICE
+        : SAVED_NOTICE
+      : boot.notice,
+  );
   const [saving, setSaving] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [panel, setPanel] = useState<Panel>(boot.panel);
-  const [assets, setAssets] = useState<Record<string, AssetPreview>>({});
+  const [assets, setAssets] = useState<Record<string, AssetPreview>>(boot.assets);
   const [artworkSource, setArtworkSource] = useState<"designer" | "upload">(
     boot.artworkSource,
   );
+  const [artworkId, setArtworkId] = useState<string | null>(boot.artworkId);
+  const [uploading, setUploading] = useState(false);
   const [uploadNote, setUploadNote] = useState<string | null>(null);
   const saveTimer = useRef<number | null>(null);
 
@@ -228,6 +293,13 @@ export function DesignerApp({
         placeholders,
         artworkSource,
         templateId,
+        artworkAssetId: artworkId,
+        assets: Object.fromEntries(
+          Object.entries(assets).map(([id, asset]) => [
+            id,
+            { widthPx: asset.widthPx, heightPx: asset.heightPx },
+          ]),
+        ),
       });
       setSaveState("saved");
     }, 1000);
@@ -236,7 +308,7 @@ export function DesignerApp({
         window.clearTimeout(saveTimer.current);
       }
     };
-  }, [artworkSource, design, job, placeholders, product.slug, templateId]);
+  }, [artworkId, artworkSource, assets, design, job, placeholders, product.slug, templateId]);
 
   const layoutResult = fonts
     ? layoutDesign({
@@ -449,7 +521,9 @@ export function DesignerApp({
       setNotice("Saving needs Supabase. The draft is still in this browser.");
       return false;
     }
-    const checked = validateDesign(design, rules);
+    // An uploaded file is printed as it is, so the canvas design is not checked.
+    const checked =
+      artworkSource === "upload" ? { ok: true } : validateDesign(design, rules);
     if (!checked.ok) {
       setNotice("This design cannot be printed. Move elements back into the safe area.");
       return false;
@@ -465,6 +539,7 @@ export function DesignerApp({
       artworkSource,
       design,
       placeholders,
+      ...(artworkSource === "upload" && artworkId ? { artworkAssetId: artworkId } : {}),
     };
     const response = await fetch(jobId ? `/api/v1/jobs/${jobId}` : "/api/v1/jobs", {
       method: jobId ? "PATCH" : "POST",
@@ -488,18 +563,34 @@ export function DesignerApp({
       router.push(`/design/${id}?saved=1`);
       return true;
     }
-    setNotice(SAVED_NOTICE);
+    setNotice(artworkSource === "upload" ? UPLOAD_SAVED_NOTICE : SAVED_NOTICE);
     return true;
   }
 
   async function createProof() {
-    if (!jobId) {
-      setNotice("Save the job before asking for an approval preview.");
+    if (preparing) {
       return;
+    }
+    // Stays busy through navigation: rendering takes several seconds.
+    setPreparing(true);
+    try {
+      if (!(await openProof())) {
+        setPreparing(false);
+      }
+    } catch {
+      setNotice("Could not create the proof. Check your connection and try again.");
+      setPreparing(false);
+    }
+  }
+
+  async function openProof(): Promise<boolean> {
+    if (!jobId) {
+      setNotice("Save to your cart before asking for a proof.");
+      return false;
     }
     const saved = await persistJob();
     if (!saved) {
-      return;
+      return false;
     }
     const response = await fetch(`/api/v1/jobs/${jobId}/proofs`, { method: "POST" });
     const body: unknown = await response.json().catch(() => null);
@@ -510,16 +601,33 @@ export function DesignerApp({
         "error" in body &&
         typeof (body as { error?: { message?: string } }).error?.message === "string"
           ? (body as { error: { message: string } }).error.message
-          : "Could not create the approval preview.";
+          : "Could not create the proof.";
       setNotice(message);
-      return;
+      return false;
     }
     if (typeof body === "object" && body !== null && "proofId" in body) {
       router.push(`/proofs/${(body as { proofId: string }).proofId}`);
+      return true;
     }
+    return false;
   }
 
   async function onUpload(file: File, asLogo: boolean) {
+    if (uploading) {
+      return;
+    }
+    setUploading(true);
+    setUploadNote(asLogo ? "Adding your logo…" : "Uploading and checking your file…");
+    try {
+      await sendUpload(file, asLogo);
+    } catch {
+      setUploadNote("The upload did not finish. Check your connection and try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function sendUpload(file: File, asLogo: boolean) {
     if (!signedIn) {
       const next = `/design/draft?product=${encodeURIComponent(product.slug)}`;
       router.push(`/signup?next=${encodeURIComponent(next)}`);
@@ -558,9 +666,6 @@ export function DesignerApp({
           ? `data:image/png;base64,${body.previewPngBase64}`
           : URL.createObjectURL(file);
         placeLogo(`local-${newId()}`, url, body.widthPx, body.heightPx);
-      }
-      if (!asLogo) {
-        setArtworkSource("upload");
       }
       return;
     }
@@ -620,30 +725,37 @@ export function DesignerApp({
     } else if (inspected.issues && inspected.issues.length > 0) {
       setUploadNote(inspected.issues.map((issue) => issue.message).join(" "));
     } else {
-      setUploadNote("Upload stored. Staff will check uploaded artwork.");
+      setUploadNote(asLogo ? "Logo added." : "Your file passed our first check.");
     }
     if (asLogo && inspected.assetId && inspected.widthPx && inspected.heightPx) {
-      const url = inspected.previewPngBase64
-        ? `data:image/png;base64,${inspected.previewPngBase64}`
-        : URL.createObjectURL(file);
-      placeLogo(inspected.assetId, url, inspected.widthPx, inspected.heightPx);
+      placeLogo(
+        inspected.assetId,
+        assetUrl(inspected.assetId),
+        inspected.widthPx,
+        inspected.heightPx,
+      );
     }
-    if (!asLogo) {
+    if (!asLogo && inspected.assetId) {
+      setArtworkId(inspected.assetId);
       setArtworkSource("upload");
+      setPanel("upload");
     }
   }
 
   function placeLogo(assetId: string, url: string, widthPx: number, heightPx: number) {
     const safe = product.config.print.safeMm;
+    // Fit a 20 mm box, smaller on small pieces, without squashing the logo.
+    const boxMm = Math.min(20, (job.widthMm - safe * 2) / 2, (job.heightMm - safe * 2) / 2);
+    const scale = boxMm / Math.max(widthPx, heightPx);
     const element: DesignElement = {
       id: newId(),
       name: "Logo",
       type: "image",
       assetId,
-      x: safe + 4,
-      y: safe + 4,
-      w: 20,
-      h: 20,
+      x: (job.widthMm - widthPx * scale) / 2,
+      y: (job.heightMm - heightPx * scale) / 2,
+      w: widthPx * scale,
+      h: heightPx * scale,
       rotation: 0,
     };
     setAssets((current) => ({
@@ -678,6 +790,7 @@ export function DesignerApp({
   const properties = (
     <Properties
       selected={selected}
+      fonts={fonts}
       mono={product.config.print.colourMode === "mono"}
       variableData={product.config.variableData}
       onChange={replaceElement}
@@ -704,7 +817,15 @@ export function DesignerApp({
     />
   );
   const readiness = <ScorePanel score={score} onSelect={setSelectedId} />;
-  const upload = <UploadPanel signedIn={signedIn} note={uploadNote} onUpload={onUpload} />;
+  const upload = (
+    <UploadPanel
+      signedIn={signedIn}
+      busy={uploading}
+      note={uploadNote}
+      artworkOnly={artworkSource === "upload"}
+      onUpload={onUpload}
+    />
+  );
   const csv = product.config.variableData ? (
     <CsvPanel
       design={design}
@@ -734,10 +855,10 @@ export function DesignerApp({
           <button
             type="button"
             className={jobId ? "btn btn-glass" : "btn btn-primary"}
-            disabled={saving}
+            disabled={saving || preparing}
             onClick={() => void persistJob()}
           >
-            {saving
+            {saving && !preparing
               ? "Saving…"
               : !signedIn
                 ? "Sign up to save"
@@ -745,26 +866,30 @@ export function DesignerApp({
                   ? "Save changes"
                   : "Save to cart"}
           </button>
-          <Link
-            href={`/proofs/preview?product=${encodeURIComponent(product.slug)}`}
-            className="btn btn-glass"
-          >
-            Preview artwork
-          </Link>
-          {jobId ? (
+          {artworkSource === "designer" ? (
+            <Link
+              href={`/proofs/preview?product=${encodeURIComponent(product.slug)}`}
+              className="btn btn-glass"
+            >
+              Preview proof
+            </Link>
+          ) : null}
+          {jobId && artworkSource === "designer" ? (
             <button
               type="button"
               className="btn btn-primary"
-              disabled={saving}
+              disabled={saving || preparing}
               onClick={() => void createProof()}
             >
-              Get approval preview
+              {preparing ? "Preparing proof…" : "Get my proof"}
             </button>
           ) : null}
           {signedIn ? (
             <Link
               href="/cart"
-              className="btn btn-glass"
+              className={
+                jobId && artworkSource === "upload" ? "btn btn-primary" : "btn btn-glass"
+              }
             >
               Cart
             </Link>
@@ -778,6 +903,41 @@ export function DesignerApp({
         </p>
       ) : null}
 
+      {artworkSource === "upload" ? (
+        <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <UploadedArtwork
+            key={artworkId ?? "none"}
+            artworkId={artworkId}
+            widthMm={job.widthMm}
+            heightMm={job.heightMm}
+          />
+          <aside className="glass flex flex-col gap-6 p-5">
+            <div>
+              <h2 className="text-lg text-ink">What happens next</h2>
+              <ol className="mt-2 grid list-decimal gap-1 pl-5 text-sm text-muted">
+                <li>Save to your cart and pay.</li>
+                <li>We check your file.</li>
+                <li>You get a proof by email and approve it.</li>
+                <li>We print it.</li>
+              </ol>
+            </div>
+            {upload}
+            <button
+              type="button"
+              className="btn btn-glass"
+              onClick={() => {
+                setArtworkSource("designer");
+                setPanel("tools");
+                setUploadNote(null);
+                // It may still say "You can pay now", which is only true of an upload.
+                setNotice(null);
+              }}
+            >
+              Design it here instead
+            </button>
+          </aside>
+        </div>
+      ) : (
       <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[17rem_minmax(0,1fr)_18rem]">
         <aside className="glass hidden min-h-0 flex-col gap-6 overflow-y-auto p-4 lg:flex">
           {tools}
@@ -815,7 +975,7 @@ export function DesignerApp({
                 ["upload", "Upload"],
                 ["layers", "Layers"],
                 ["score", "Print check"],
-                ["csv", "Names list"],
+                ["csv", "CSV list"],
               ] as const
             )
               .filter(([id]) => id !== "csv" || product.config.variableData)
@@ -848,6 +1008,7 @@ export function DesignerApp({
           {layers}
         </aside>
       </div>
+      )}
     </div>
   );
 }
@@ -950,13 +1111,163 @@ function TemplateList({
   );
 }
 
+function UploadedArtwork({
+  artworkId,
+  widthMm,
+  heightMm,
+}: {
+  artworkId: string | null;
+  widthMm: number;
+  heightMm: number;
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <section className="glass grid min-h-64 place-items-center p-4">
+      {artworkId && !failed ? (
+        // Served by our own account-checked route, already sized by the server.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={assetUrl(artworkId)}
+          alt={`Your uploaded artwork for a ${widthMm} by ${heightMm} millimetre item`}
+          className="max-h-[60vh] w-auto max-w-full bg-white"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <p className="max-w-sm text-center text-muted">
+          {artworkId
+            ? "Your file is stored, but it cannot be shown here. We prepare its proof by hand."
+            : "Upload your artwork file to continue."}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Commits when the customer leaves the field, so half-typed numbers do nothing. */
+function NumberField({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onCommit,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onCommit: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  function commit() {
+    const next = Number(draft);
+    if (draft !== null && draft.trim() !== "" && Number.isFinite(next) && next !== value) {
+      onCommit(next);
+    }
+    setDraft(null);
+  }
+  return (
+    <label className="text-sm text-muted">
+      {label}
+      <input
+        type="number"
+        inputMode="decimal"
+        className="field mt-1 w-full"
+        min={min}
+        max={max}
+        step={step}
+        value={draft ?? String(value)}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            commit();
+          }
+        }}
+      />
+    </label>
+  );
+}
+
+function TextSizeFields({
+  element,
+  fonts,
+  onChange,
+}: {
+  element: TextElement;
+  fonts: FontMap;
+  onChange: (element: DesignElement) => void;
+}) {
+  const font = fonts[element.fontId];
+  const fitted = font
+    ? fitText({
+        text: element.text,
+        font,
+        boxWidthMm: element.w,
+        boxHeightMm: element.h,
+        ...element.fit,
+      })
+    : null;
+  const edit = (change: Parameters<typeof editFitRules>[1]) =>
+    onChange({ ...element, fit: editFitRules(element.fit, change) });
+  return (
+    <fieldset className="grid gap-3">
+      <legend className="sr-only">Text size</legend>
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField
+          key={`${element.id}-max`}
+          label="Size (pt)"
+          value={element.fit.maxPt}
+          min={TEXT_PT_LIMITS.min}
+          max={TEXT_PT_LIMITS.max}
+          step={1}
+          onCommit={(maxPt) => edit({ maxPt })}
+        />
+        <NumberField
+          key={`${element.id}-min`}
+          label="Smallest (pt)"
+          value={element.fit.minPt}
+          min={TEXT_PT_LIMITS.min}
+          max={TEXT_PT_LIMITS.max}
+          step={1}
+          onCommit={(minPt) => edit({ minPt })}
+        />
+      </div>
+      <p className="text-sm text-muted">
+        {fitted?.ok
+          ? `Prints at ${Number(fitted.sizePt.toFixed(1))} pt. ${
+              fitted.sizePt + 0.05 < element.fit.maxPt
+                ? "It was shrunk to fit its box. Make the box bigger for larger text."
+                : "Long text shrinks to fit its box."
+            }`
+          : "This text does not fit. Make the box bigger or lower the smallest size."}
+      </p>
+      <label className="text-sm text-muted">
+        Letter spacing: {Math.round(element.fit.tracking * 100)}%
+        <input
+          type="range"
+          className="mt-1 w-full"
+          min={TRACKING_LIMITS.min}
+          max={TRACKING_LIMITS.max}
+          step={0.01}
+          value={element.fit.tracking}
+          onChange={(event) => edit({ tracking: Number(event.target.value) })}
+        />
+      </label>
+    </fieldset>
+  );
+}
+
 function Properties({
   selected,
+  fonts,
   mono,
   variableData,
   onChange,
 }: {
   selected: DesignElement | undefined;
+  fonts: FontMap;
   mono: boolean;
   variableData: boolean;
   onChange: (element: DesignElement) => void;
@@ -1012,6 +1323,7 @@ function Properties({
               ))}
             </select>
           </label>
+          <TextSizeFields element={selected} fonts={fonts} onChange={onChange} />
           <label className="text-sm text-muted">
             Align
             <select
@@ -1101,24 +1413,33 @@ function ScorePanel({
 
 function UploadPanel({
   signedIn,
+  busy,
   note,
+  artworkOnly,
   onUpload,
 }: {
   signedIn: boolean;
+  busy: boolean;
   note: string | null;
+  artworkOnly: boolean;
   onUpload: (file: File, asLogo: boolean) => Promise<void>;
 }) {
   return (
     <div className="grid gap-3">
-      <h2 className="text-lg text-ink">Upload</h2>
+      <h2 className="text-lg text-ink">
+        {artworkOnly ? "Replace your file" : "Upload"}
+      </h2>
       <p className="text-sm text-muted">
-        Logos: PNG, JPG, SVG. Artwork: PDF, SVG, AI, PNG, up to 25 MB.
+        {artworkOnly ? "" : "Logos: PNG, JPG, SVG. "}
+        Finished artwork: PDF, SVG, AI, PNG, up to 25 MB.
         {signedIn ? "" : " Uploading needs an account."}
       </p>
+      {artworkOnly ? null : (
       <label className="text-sm">
         Logo
         <input
           type="file"
+          disabled={busy}
           accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
           className="mt-1 block w-full text-sm"
           onChange={(event) => {
@@ -1126,13 +1447,17 @@ function UploadPanel({
             if (file) {
               void onUpload(file, true);
             }
+            // Lets the same file be chosen again after a fix.
+            event.target.value = "";
           }}
         />
       </label>
+      )}
       <label className="text-sm">
         Artwork file
         <input
           type="file"
+          disabled={busy}
           accept=".pdf,.svg,.ai,.png,application/pdf,image/svg+xml,image/png"
           className="mt-1 block w-full text-sm"
           onChange={(event) => {
@@ -1140,10 +1465,15 @@ function UploadPanel({
             if (file) {
               void onUpload(file, false);
             }
+            event.target.value = "";
           }}
         />
       </label>
-      {note ? <p className="text-sm text-ink">{note}</p> : null}
+      {note ? (
+        <p role="status" className="text-sm text-ink">
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -69,7 +69,7 @@ export function SetupPreview({
             rx={widthMm / 2}
             ry={heightMm / 2}
             fill="#ffffff"
-            stroke="#8adcff"
+            stroke="#ff7a45"
             strokeWidth={hair}
           />
         ) : (
@@ -80,7 +80,7 @@ export function SetupPreview({
             height={heightMm}
             rx={radius}
             fill="#ffffff"
-            stroke="#8adcff"
+            stroke="#ff7a45"
             strokeWidth={hair}
           />
         )}
@@ -119,7 +119,7 @@ export function SetupPreview({
               width={box.w}
               height={box.h}
               fill="none"
-              stroke="#d9780f"
+              stroke="#b3261e"
               strokeWidth={hair * 1.4}
             />
           );
@@ -194,7 +194,7 @@ function DimensionH({
   label: string;
   unit: number;
 }) {
-  const stroke = { stroke: "#8adcff", strokeWidth: unit * 0.07 };
+  const stroke = { stroke: "#ff7a45", strokeWidth: unit * 0.07 };
   const tick = unit * 0.35;
   return (
     <g>
@@ -221,7 +221,7 @@ function DimensionV({
   label: string;
   unit: number;
 }) {
-  const stroke = { stroke: "#8adcff", strokeWidth: unit * 0.07 };
+  const stroke = { stroke: "#ff7a45", strokeWidth: unit * 0.07 };
   const tick = unit * 0.35;
   const textX = x - unit * 0.6;
   return (

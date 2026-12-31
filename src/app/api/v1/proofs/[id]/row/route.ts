@@ -5,6 +5,7 @@ import { parseCsvSnapshotRows } from "@/core/csv/snapshot";
 import { requireUserApi } from "@/server/auth/session";
 import { handleAuthRouteError, jsonError } from "@/server/http/auth-response";
 import { createUserSupabase } from "@/server/supabase/user-client";
+import { loadProofImages } from "@/server/assets/session-images";
 import { renderProofPng } from "@/server/proofs/render-proof";
 import type { ProofSnapshot } from "@/core/proofs/canonical";
 
@@ -37,7 +38,7 @@ export async function GET(
     const supabase = await createUserSupabase();
     const { data: proof } = await supabase
       .from("proofs")
-      .select("id, snapshot")
+      .select("id, job_id, snapshot")
       .eq("id", parsedId.data)
       .maybeSingle();
     if (!proof) {
@@ -53,11 +54,14 @@ export async function GET(
       snapshot.print && typeof snapshot.print === "object"
         ? (snapshot.print as Record<string, unknown>)
         : {};
+    const design = parseDesign(snapshot.design);
+    const colourMode = print.colourMode === "mono" ? "mono" : "cmyk";
     const png = renderProofPng({
-      design: parseDesign(snapshot.design),
+      design,
+      images: await loadProofImages(proof.job_id, design, colourMode),
       bleedMm: typeof print.bleedMm === "number" ? print.bleedMm : 0,
       safeMm: typeof print.safeMm === "number" ? print.safeMm : 0,
-      colourMode: print.colourMode === "mono" ? "mono" : "cmyk",
+      colourMode,
       fields: row.values,
     });
     return new NextResponse(Buffer.from(png.pngBytes), {

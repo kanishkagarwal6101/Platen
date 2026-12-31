@@ -3,14 +3,26 @@ import "server-only";
 import {
   PDFDocument,
   cmyk,
+  degrees,
   rgb,
+  type PDFEmbeddedPage,
+  type PDFImage,
   type PDFPage,
   type RGB,
 } from "pdf-lib";
 import { hexToCmyk } from "@/core/colour";
-import type { DesignLayout, DrawItem } from "@/core/layout/layout-design";
+import type {
+  DesignLayout,
+  DrawItem,
+  LaidOutImage,
+} from "@/core/layout/layout-design";
 import { scalePathData } from "@/core/layout/path-scale";
 import { mmToPt } from "@/core/units";
+import {
+  imageFor,
+  type PrintImage,
+  type PrintImages,
+} from "@/server/rendering/print-images";
 
 export type PrintBoxes = {
   media: { x: number; y: number; width: number; height: number };
@@ -20,7 +32,15 @@ export type PrintBoxes = {
 
 export type PrintPdfOptions = {
   cutLine: boolean;
+  images?: PrintImages;
 };
+
+type EmbeddedArt =
+  | { kind: "image"; image: PDFImage }
+  | { kind: "page"; page: PDFEmbeddedPage; pageRotation: number };
+
+/** Each file is embedded once per document, however many pages place it. */
+type EmbeddedArts = ReadonlyMap<string, EmbeddedArt>;
 
 const MAGENTA = "#FF00FF";
 const PT_PER_MM = 72 / 25.4;
@@ -61,13 +81,100 @@ function drawPath(
   });
 }
 
+async function embedVectorPdf(pdf: PDFDocument, bytes: Uint8Array): Promise<EmbeddedArt> {
+  const source = await PDFDocument.load(bytes);
+  const sourcePage = source.getPage(0);
+  // Viewers and our proof show the crop box, so print exactly that area.
+  const crop = sourcePage.getCropBox();
+  const page = await pdf.embedPage(sourcePage, {
+    left: crop.x,
+    bottom: crop.y,
+    right: crop.x + crop.width,
+    top: crop.y + crop.height,
+  });
+  const pageRotation = ((sourcePage.getRotation().angle % 360) + 360) % 360;
+  return { kind: "page", page, pageRotation };
+}
+
+async function embedArt(pdf: PDFDocument, art: PrintImage): Promise<EmbeddedArt> {
+  if (art.vectorPdf) {
+    try {
+      return await embedVectorPdf(pdf, art.vectorPdf);
+    } catch {
+      // Some valid PDFs cannot be embedded. The full-resolution raster still
+      // matches the approved proof, which beats failing a paid order.
+    }
+  }
+  const image =
+    art.mime === "image/jpeg"
+      ? await pdf.embedJpg(art.bytes)
+      : await pdf.embedPng(art.bytes);
+  return { kind: "image", image };
+}
+
+async function embedLayoutArt(
+  pdf: PDFDocument,
+  layouts: readonly DesignLayout[],
+  images: PrintImages | undefined,
+): Promise<EmbeddedArts> {
+  const embedded = new Map<string, EmbeddedArt>();
+  for (const layout of layouts) {
+    for (const item of layout.items) {
+      if (item.kind === "image" && !embedded.has(item.assetId)) {
+        embedded.set(item.assetId, await embedArt(pdf, imageFor(images, item.assetId)));
+      }
+    }
+  }
+  return embedded;
+}
+
+function drawImageItem(
+  page: PDFPage,
+  item: LaidOutImage,
+  art: EmbeddedArt,
+  pageHeightPt: number,
+): void {
+  const pageRotation = art.kind === "page" ? art.pageRotation : 0;
+  const quarterTurned = pageRotation === 90 || pageRotation === 270;
+  const widthPt = mmToPt(quarterTurned ? item.hMm : item.wMm);
+  const heightPt = mmToPt(quarterTurned ? item.wMm : item.hMm);
+  // Layout angles run clockwise with y down; PDF angles run anticlockwise. A
+  // flip reverses the direction of the turn that was baked into the source page.
+  const clockwise = item.rotation + (item.flipX ? -pageRotation : pageRotation);
+  const angle = (-clockwise * Math.PI) / 180;
+  // pdf-lib turns artwork about its bottom-left corner, so find where that
+  // corner lands when the piece turns about its centre.
+  const cornerX = item.flipX ? widthPt / 2 : -widthPt / 2;
+  const cornerY = -heightPt / 2;
+  const centreX = mmToPt(item.xMm + item.wMm / 2);
+  const centreY = pageHeightPt - mmToPt(item.yMm + item.hMm / 2);
+  const placement = {
+    x: centreX + cornerX * Math.cos(angle) - cornerY * Math.sin(angle),
+    y: centreY + cornerX * Math.sin(angle) + cornerY * Math.cos(angle),
+    width: item.flipX ? -widthPt : widthPt,
+    height: heightPt,
+    rotate: degrees(-clockwise),
+  };
+  if (art.kind === "page") {
+    page.drawPage(art.page, placement);
+    return;
+  }
+  page.drawImage(art.image, placement);
+}
+
 function drawItem(
   page: PDFPage,
   item: DrawItem,
   layout: DesignLayout,
   pageHeightPt: number,
+  arts: EmbeddedArts,
 ): void {
   if (item.kind === "image") {
+    const art = arts.get(item.assetId);
+    if (!art) {
+      throw new Error("An image was not embedded before drawing.");
+    }
+    drawImageItem(page, item, art, pageHeightPt);
     return;
   }
   const colour = pdfColour(item.colour, layout.colourMode);
@@ -85,6 +192,7 @@ function addLayoutPage(
   pdf: PDFDocument,
   layout: DesignLayout,
   options: PrintPdfOptions,
+  arts: EmbeddedArts,
 ): PDFPage {
   const pageWidthPt = mmToPt(layout.pageWidthMm);
   const pageHeightPt = mmToPt(layout.pageHeightMm);
@@ -115,7 +223,7 @@ function addLayoutPage(
   }
 
   for (const item of layout.items) {
-    drawItem(page, item, layout, pageHeightPt);
+    drawItem(page, item, layout, pageHeightPt, arts);
   }
 
   if (options.cutLine) {
@@ -135,7 +243,8 @@ export async function renderPrintPdf(
   options: PrintPdfOptions,
 ): Promise<{ pdfBytes: Uint8Array; boxes: PrintBoxes }> {
   const pdf = await PDFDocument.create();
-  const page = addLayoutPage(pdf, layout, options);
+  const arts = await embedLayoutArt(pdf, [layout], options.images);
+  const page = addLayoutPage(pdf, layout, options, arts);
   const pdfBytes = await pdf.save();
   return {
     pdfBytes,
@@ -156,8 +265,9 @@ export async function renderPrintPdfPages(
     throw new Error("Cannot render a PDF with no pages.");
   }
   const pdf = await PDFDocument.create();
+  const arts = await embedLayoutArt(pdf, layouts, options.images);
   for (const layout of layouts) {
-    addLayoutPage(pdf, layout, options);
+    addLayoutPage(pdf, layout, options, arts);
   }
   return { pdfBytes: await pdf.save() };
 }

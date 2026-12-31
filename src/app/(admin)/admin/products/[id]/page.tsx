@@ -3,6 +3,7 @@ import { z } from "zod";
 import { GrantError } from "@/components/dashboard/grant-error";
 import { ProductEditor } from "@/components/admin/product-editor";
 import { requireAdmin } from "@/server/auth/session";
+import { loadCatalogue } from "@/server/catalogue/load-catalogue";
 import { loadAdminProduct } from "@/server/dashboard/admin-catalogue";
 import { loadDashboard } from "@/server/dashboard/load-or-error";
 
@@ -35,6 +36,7 @@ export default async function AdminProductDetailPage({
         name={detail.product.name}
         active={detail.product.active}
         configJson={JSON.stringify(detail.product.config, null, 2)}
+        currency={(await loadCatalogue()).settings.currency}
         materials={detail.materials}
         options={detail.options}
         tiers={detail.tiers}

@@ -54,8 +54,8 @@ export function TemplateForm({
     >
       <h2 className="text-xl">New template</h2>
       <p className="text-sm text-muted">
-        Positions in template JSON are fractions of the safe area. Open the
-        designer on a saved job to refine artwork, then paste the design here.
+        Positions and sizes are fractions of the safe area, from 0 to 1, so one
+        template works at every product size.
       </p>
       <label className="text-sm">
         Product

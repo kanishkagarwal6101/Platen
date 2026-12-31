@@ -1,6 +1,7 @@
 import "server-only";
 
 import nodemailer from "nodemailer";
+import { isReservedAddress } from "@/core/email/reserved-address";
 import { getSmtpConfig } from "@/server/env";
 import { IntegrationNotConfiguredError } from "@/server/http/errors";
 
@@ -22,6 +23,14 @@ export type Mailer = {
 export function createMailer(): Mailer {
   return {
     async send(message: MailMessage): Promise<MailSendResult> {
+      // Reported as not sent, so email_log stays truthful about test accounts.
+      if (isReservedAddress(message.to)) {
+        return {
+          ok: false,
+          code: "RESERVED_ADDRESS",
+          message: "Not sent. This is a test address that cannot receive mail.",
+        };
+      }
       const smtp = getSmtpConfig();
       if (!smtp) {
         return {

@@ -101,11 +101,8 @@ export function SiteNav({
 function PlatenMark() {
   return (
     <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden>
-      <g style={{ mixBlendMode: "screen" }}>
-        <circle cx="10.5" cy="10.5" r="8" fill="#19b5ff" />
-        <circle cx="17.5" cy="10.5" r="8" fill="#ff3d94" fillOpacity="0.85" />
-        <circle cx="14" cy="17" r="8" fill="#ffb52e" fillOpacity="0.8" />
-      </g>
+      <circle cx="11" cy="14" r="8.5" fill="var(--ink)" fillOpacity="0.35" />
+      <circle cx="17" cy="14" r="8.5" fill="var(--accent)" />
     </svg>
   );
 }

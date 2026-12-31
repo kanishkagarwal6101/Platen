@@ -63,7 +63,7 @@ export function AdminJobActions({
         onClick={() => void issueProof()}
         className="btn btn-glass"
       >
-        Check upload and issue proof
+        Artwork is fine, issue a proof
       </button>
       <button
         type="button"

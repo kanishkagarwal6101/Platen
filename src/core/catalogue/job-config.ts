@@ -142,7 +142,8 @@ export function parseJobConfigQuery(
   const shapeParsed = shapeSchema.safeParse(read("shape"));
   const materialId = read("material") ?? fallback.materialId;
   const optionRaw = read("opt");
-  const optionIds = optionRaw
+  // An empty value means "no extras"; only a missing one means "use the defaults".
+  const optionIds = optionRaw !== undefined
     ? optionRaw.split(",").filter((id) => id.length > 0)
     : fallback.optionIds;
   const orientation =
@@ -163,6 +164,39 @@ export function parseJobConfigQuery(
   };
 }
 
+/**
+ * A saved job reopened for editing. Everything the customer chose comes back,
+ * including paid extras, because saving again writes this configuration.
+ */
+export function storedJobConfig(
+  config: unknown,
+  quantity: number,
+  fallback: JobConfig,
+  allowedShapes: readonly Shape[],
+): JobConfig {
+  const record =
+    config && typeof config === "object" ? (config as Record<string, unknown>) : {};
+  const text = (key: string): string | undefined =>
+    typeof record[key] === "string" || typeof record[key] === "number"
+      ? String(record[key])
+      : undefined;
+  return parseJobConfigQuery(
+    {
+      w: text("widthMm"),
+      h: text("heightMm"),
+      qty: String(quantity),
+      material: text("materialId"),
+      shape: text("shape"),
+      orient: text("orientation"),
+      opt: Array.isArray(record.optionIds)
+        ? record.optionIds.filter((id): id is string => typeof id === "string").join(",")
+        : undefined,
+    },
+    fallback,
+    allowedShapes,
+  );
+}
+
 export function jobConfigToQuery(job: JobConfig): string {
   const params = new URLSearchParams();
   params.set("w", String(job.widthMm));
@@ -170,9 +204,7 @@ export function jobConfigToQuery(job: JobConfig): string {
   params.set("qty", String(job.quantity));
   params.set("material", job.materialId);
   params.set("shape", job.shape);
-  if (job.optionIds.length > 0) {
-    params.set("opt", job.optionIds.join(","));
-  }
+  params.set("opt", job.optionIds.join(","));
   if (job.orientation === "swapped") {
     params.set("orient", "swapped");
   }

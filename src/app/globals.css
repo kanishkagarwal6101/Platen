@@ -1,11 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --base: #0a0c1b;
+  --base: #0e1013;
   --surface: rgb(255 255 255 / 0.06);
   --ink: #f6f7fb;
-  --muted: #c3c9da;
-  --accent: #8adcff;
+  --muted: #c4c7ce;
+  --accent: #ff7a45;
+  --on-accent: #1a0b04;
   --ok: #6fe3b4;
   --warn: #ffd07a;
   --danger: #ff9a9a;
@@ -18,6 +19,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
@@ -43,8 +45,8 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Coloured light for the glass to refract. Gradients only: no filters, no
-     animation, so scrolling stays cheap on phones. */
+  /* Neutral light for the glass to refract, with one touch of the accent.
+     Gradients only: no filters, no animation, so scrolling stays cheap on phones. */
   body::before {
     content: "";
     position: fixed;
@@ -52,11 +54,10 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(60vmax 52vmax at 92% -8%, rgb(255 45 140 / 0.5), transparent 70%),
-      radial-gradient(62vmax 56vmax at -4% 2%, rgb(10 140 255 / 0.55), transparent 70%),
-      radial-gradient(56vmax 46vmax at 50% 48%, rgb(104 74 255 / 0.32), transparent 72%),
-      radial-gradient(54vmax 44vmax at 104% 96%, rgb(255 140 40 / 0.4), transparent 70%),
-      radial-gradient(58vmax 48vmax at 4% 108%, rgb(0 205 215 / 0.42), transparent 70%),
+      radial-gradient(56vmax 46vmax at 94% -10%, rgb(255 122 69 / 0.2), transparent 70%),
+      radial-gradient(64vmax 54vmax at -4% 0%, rgb(196 204 220 / 0.24), transparent 70%),
+      radial-gradient(60vmax 48vmax at 52% 54%, rgb(150 158 176 / 0.13), transparent 72%),
+      radial-gradient(60vmax 48vmax at 102% 104%, rgb(180 188 204 / 0.2), transparent 70%),
       var(--base);
   }
 
@@ -119,7 +120,7 @@
   }
 
   option {
-    background: #141722;
+    background: #17191d;
     color: var(--ink);
   }
 }
@@ -144,7 +145,7 @@
   /* Bars and captions that sit over moving content need a darker tint so text
      keeps its contrast whatever passes underneath. */
   .glass-dark {
-    background: linear-gradient(155deg, rgb(34 38 66 / 0.74), rgb(16 18 38 / 0.62));
+    background: linear-gradient(155deg, rgb(44 47 54 / 0.76), rgb(20 22 26 / 0.66));
   }
 
   /* Nested groups inside a panel. No second blur: it costs and adds nothing. */
@@ -177,18 +178,18 @@
   }
 
   .btn-primary {
-    background: linear-gradient(180deg, #ffffff, #d5ecfa);
-    color: #0a0d18;
+    background: linear-gradient(180deg, #ff9163, var(--accent));
+    color: var(--on-accent);
     font-weight: 700;
     box-shadow:
-      inset 0 1px 0 #ffffff,
-      0 10px 30px -10px rgb(100 200 255 / 0.65);
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 10px 30px -10px rgb(255 122 69 / 0.5);
   }
 
   .btn-primary:hover:not(:disabled) {
     box-shadow:
-      inset 0 1px 0 #ffffff,
-      0 14px 38px -8px rgb(100 200 255 / 0.9);
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 14px 38px -8px rgb(255 122 69 / 0.75);
   }
 
   .btn-glass {
@@ -220,7 +221,7 @@
 
   .field:focus {
     border-color: var(--accent);
-    outline: 2px solid rgb(138 220 255 / 0.35);
+    outline: 2px solid rgb(255 122 69 / 0.4);
     outline-offset: 0;
   }
 
@@ -247,8 +248,8 @@
 
   .choice:has(input:checked),
   .choice[aria-pressed="true"] {
-    border-color: rgb(138 220 255 / 0.75);
-    background: rgb(90 190 255 / 0.16);
+    border-color: rgb(255 122 69 / 0.8);
+    background: rgb(255 122 69 / 0.14);
   }
 
   .choice:has(input:focus-visible) {
@@ -333,7 +334,7 @@
   left: 0.75rem;
   top: -4rem;
   z-index: 60;
-  background: #141722;
+  background: #17191d;
   color: var(--ink);
   border: 1px solid rgb(255 255 255 / 0.2);
   border-radius: 999px;

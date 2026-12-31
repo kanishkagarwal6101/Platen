@@ -5,6 +5,7 @@ import { parseDesign } from "@/core/layout/design";
 import { isJobStage, type JobStage } from "@/core/pipeline/stages";
 import { latestProof } from "@/core/pipeline/unlock";
 import { scoreDesign } from "@/core/preflight/score-design";
+import { loadDesignAssetMeta } from "@/server/assets/stored-artwork";
 import { loadAllGlyphFonts } from "@/server/fonts";
 import { throwIfDbUnavailable } from "@/server/http/db-error";
 import { createUserSupabase } from "@/server/supabase/user-client";
@@ -101,8 +102,10 @@ export async function loadCustomerHome() {
   const supabase = await createUserSupabase();
   const proofsQuery = await supabase
     .from("proofs")
-    .select("id, job_id, version, status, created_at")
+    .select("id, job_id, version, status, created_at, jobs!proofs_job_id_fkey!inner(archived_at)")
     .eq("status", "pending")
+    // Removing a cart item archives its job (D-46), so its proof needs no decision.
+    .is("jobs.archived_at", null)
     .order("created_at", { ascending: false });
   throwIfDbUnavailable(proofsQuery.error);
 
@@ -144,7 +147,7 @@ export async function loadSavedDesigns(): Promise<SavedDesignView[]> {
   const designsQuery = await supabase
     .from("saved_designs")
     .select(
-      "id, name, product_id, config, design, readiness_score, source_proof_id, thumbnail_path, created_at",
+      "id, account_id, name, product_id, config, design, readiness_score, source_proof_id, thumbnail_path, created_at",
     )
     .order("created_at", { ascending: false });
   throwIfDbUnavailable(designsQuery.error);
@@ -199,6 +202,7 @@ export async function loadSavedDesigns(): Promise<SavedDesignView[]> {
         const scored = scoreDesign({
           design,
           fonts: loadAllGlyphFonts(),
+          assets: await loadDesignAssetMeta(row.account_id, design),
           rules: {
             safeMm: productConfig.print.safeMm,
             keepouts: productConfig.print.keepouts,
@@ -262,15 +266,26 @@ export async function loadSavedDesigns(): Promise<SavedDesignView[]> {
   return views;
 }
 
+/** The untyped client describes a to-one join as a list, so accept either form. */
+function isArchived(job: unknown): boolean {
+  const row: unknown = Array.isArray(job) ? job[0] : job;
+  return (
+    typeof row === "object" && row !== null && "archived_at" in row && row.archived_at !== null
+  );
+}
+
 export async function loadCustomerProofs() {
   const supabase = await createUserSupabase();
   const proofsQuery = await supabase
     .from("proofs")
-    .select("id, job_id, version, status, created_at, created_by")
+    .select("id, job_id, version, status, created_at, created_by, jobs!proofs_job_id_fkey(archived_at)")
     .order("created_at", { ascending: false });
   throwIfDbUnavailable(proofsQuery.error);
 
-  const proofs = proofsQuery.data ?? [];
+  // A removed cart item's proof is no longer waiting for anyone (D-46).
+  const proofs = (proofsQuery.data ?? []).filter(
+    (proof) => proof.status !== "pending" || !isArchived(proof.jobs),
+  );
   const pending = proofs.filter((proof) => proof.status === "pending");
   const history = proofs.filter((proof) => proof.status !== "pending");
 

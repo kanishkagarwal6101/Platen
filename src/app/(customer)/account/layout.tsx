@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 const ACCOUNT_NAV = [
   { href: "/account", label: "Dashboard" },
   { href: "/account/orders", label: "Orders" },
-  { href: "/account/designs", label: "Designs" },
-  { href: "/account/proofs", label: "Approvals" },
+  { href: "/account/designs", label: "Saved designs" },
+  { href: "/account/proofs", label: "Proofs" },
   { href: "/account/invoices", label: "Invoices" },
   { href: "/account/settings", label: "Settings" },
 ];

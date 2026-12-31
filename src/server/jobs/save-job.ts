@@ -7,6 +7,8 @@ import { scoreDesign } from "@/core/preflight/score-design";
 import { shapeSchema } from "@/core/catalogue/product-config";
 import { loadProductBySlug } from "@/server/catalogue/load-catalogue";
 import { loadAllGlyphFonts } from "@/server/fonts";
+import { customerCanEditArtwork } from "@/core/pipeline/artwork-edit";
+import { designAssetIds, loadDesignAssetMeta } from "@/server/assets/stored-artwork";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
 import {
   PriceResolveError,
@@ -26,6 +28,8 @@ export const jobWriteSchema = z.object({
   artworkSource: z.enum(["designer", "upload"]),
   design: designSchema.optional(),
   placeholders: z.record(z.string(), z.string()).optional(),
+  /** Artwork uploaded before the job existed. Checked against the account. */
+  artworkAssetId: z.string().uuid().optional(),
 });
 
 export type JobWriteInput = z.infer<typeof jobWriteSchema>;
@@ -68,10 +72,16 @@ export async function createQuoteJob(args: {
     if (!design) {
       throw new JobWriteError(422, "DESIGN_REQUIRED", "Save a design with the job.");
     }
-    assertDesign(design, found.division.product, args.input.placeholders);
+    await assertDesign(args.accountId, design, found.division.product, args.input.placeholders);
   }
 
   const supabase = createServiceSupabase();
+  if (args.input.artworkSource === "upload") {
+    if (!args.input.artworkAssetId) {
+      throw new JobWriteError(422, "UPLOAD_REQUIRED", UPLOAD_REQUIRED_MESSAGE);
+    }
+    await assertUnusedArtwork(supabase, args.accountId, args.input.artworkAssetId);
+  }
   const orderId = await draftOrderId(supabase, args.accountId, args.userId, found.snapshot.settings.currency);
   const jobNo = await nextJobNo(supabase, orderId);
 
@@ -98,6 +108,14 @@ export async function createQuoteJob(args: {
   if (error || !data) {
     throw new JobWriteError(500, "SAVE_FAILED", "Could not save the job.");
   }
+
+  await linkAssets(supabase, {
+    accountId: args.accountId,
+    jobId: data.id,
+    design,
+    artworkAssetId:
+      args.input.artworkSource === "upload" ? args.input.artworkAssetId : undefined,
+  });
 
   await supabase.from("job_events").insert({
     job_id: data.id,
@@ -135,9 +153,9 @@ export async function updateQuoteJob(args: {
   if (!order || order.account_id !== args.accountId) {
     throw new JobWriteError(404, "NOT_FOUND", "Not found.");
   }
-  const artworkOnly =
-    order.status === "paid" && (job.stage === "artwork" || job.stage === "quote");
-  if (!(job.stage === "quote" && order.status === "draft") && !artworkOnly) {
+  // Paid work keeps its price and size; only the artwork can still change.
+  const artworkOnly = order.status === "paid";
+  if (!customerCanEditArtwork(order.status, job.stage)) {
     throw new JobWriteError(409, "JOB_LOCKED", "This job can no longer be edited.");
   }
 
@@ -155,11 +173,22 @@ export async function updateQuoteJob(args: {
     quantity,
   });
   const design = args.input.design ? parseDesign(args.input.design) : null;
-  if (job.artwork_source === "designer" || args.input.artworkSource === "designer") {
+  if (args.input.artworkSource === "designer") {
     if (!design) {
       throw new JobWriteError(422, "DESIGN_REQUIRED", "Save a design with the job.");
     }
-    assertDesign(design, found.division.product, args.input.placeholders);
+    await assertDesign(args.accountId, design, found.division.product, args.input.placeholders);
+  } else if (args.input.artworkAssetId) {
+    await assertUnusedArtwork(supabase, args.accountId, args.input.artworkAssetId, args.jobId);
+  } else {
+    const { count } = await supabase
+      .from("assets")
+      .select("id", { count: "exact", head: true })
+      .eq("job_id", args.jobId)
+      .eq("kind", "artwork");
+    if (!count) {
+      throw new JobWriteError(422, "UPLOAD_REQUIRED", UPLOAD_REQUIRED_MESSAGE);
+    }
   }
 
   const nextConfig = withCsvMerge({ ...priced.job } as Record<string, unknown>, csvMerge);
@@ -189,6 +218,70 @@ export async function updateQuoteJob(args: {
   if (updateError) {
     throw new JobWriteError(500, "SAVE_FAILED", "Could not save the job.");
   }
+  await linkAssets(supabase, {
+    accountId: args.accountId,
+    jobId: args.jobId,
+    design,
+    artworkAssetId:
+      args.input.artworkSource === "upload" ? args.input.artworkAssetId : undefined,
+  });
+  if (job.artwork_source !== args.input.artworkSource) {
+    // The old proof shows the other artwork, so its approval cannot stand.
+    await supabase
+      .from("proofs")
+      .update({ status: "superseded" })
+      .eq("job_id", args.jobId)
+      .in("status", ["pending", "approved"]);
+  }
+}
+
+const UPLOAD_REQUIRED_MESSAGE = "Upload your artwork file before saving.";
+
+/** The id comes from the browser, so it must name this account's own free artwork. */
+async function assertUnusedArtwork(
+  supabase: ReturnType<typeof createServiceSupabase>,
+  accountId: string,
+  assetId: string,
+  jobId?: string,
+): Promise<void> {
+  const { data } = await supabase
+    .from("assets")
+    .select("id, job_id")
+    .eq("id", assetId)
+    .eq("account_id", accountId)
+    .eq("kind", "artwork")
+    .maybeSingle();
+  if (!data || (data.job_id !== null && data.job_id !== jobId)) {
+    throw new JobWriteError(422, "UPLOAD_REQUIRED", UPLOAD_REQUIRED_MESSAGE);
+  }
+}
+
+/** Files uploaded before the first save belong to no job until now. */
+async function linkAssets(
+  supabase: ReturnType<typeof createServiceSupabase>,
+  args: {
+    accountId: string;
+    jobId: string;
+    design: Design | null;
+    artworkAssetId: string | undefined;
+  },
+): Promise<void> {
+  const ids = args.design ? designAssetIds(args.design) : [];
+  if (args.artworkAssetId) {
+    ids.push(args.artworkAssetId);
+  }
+  if (ids.length === 0) {
+    return;
+  }
+  const { error } = await supabase
+    .from("assets")
+    .update({ job_id: args.jobId })
+    .in("id", ids)
+    .eq("account_id", args.accountId)
+    .is("job_id", null);
+  if (error) {
+    throw new JobWriteError(500, "SAVE_FAILED", "Could not attach the artwork to the job.");
+  }
 }
 
 function resolveOrThrow(
@@ -206,7 +299,8 @@ function resolveOrThrow(
   }
 }
 
-function assertDesign(
+async function assertDesign(
+  accountId: string,
   design: Design,
   product: {
     config: {
@@ -218,7 +312,7 @@ function assertDesign(
     };
   },
   placeholders: Record<string, string> | undefined,
-) {
+): Promise<void> {
   const rules = constraintRules(product);
   const checked = validateDesign(design, rules);
   if (!checked.ok) {
@@ -234,6 +328,7 @@ function assertDesign(
     fonts: loadAllGlyphFonts(),
     rules: { ...rules, dpi: product.config.print.dpi },
     placeholders,
+    assets: await loadDesignAssetMeta(accountId, design),
   });
   const fitBlockers = scored.blockers.filter(
     (item) =>

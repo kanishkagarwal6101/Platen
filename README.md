@@ -1,4 +1,4 @@
-# Digital Heroes — web-to-print platform
+# Platen: web-to-print platform
 
 Transactional web-to-print platform for a print house with six divisions: labels and stickers, race and event numbers, MTB boards, stamps, trophies, and laser-cut work.
 
@@ -6,7 +6,7 @@ Customers configure, design, proof, pay, track, and reorder online. Staff run ev
 
 This repository is the Digital Heroes selection assignment (PRD Level 2, v1.0, March 2026). Build rules live in [`SPEC.md`](./SPEC.md). Ambiguity resolutions live in [`DECISIONS.md`](./DECISIONS.md). The data model lives in [`docs/SCHEMA.md`](./docs/SCHEMA.md).
 
-**Status:** Phases 0–8 are in the repo: local proofs, foundations, catalogue/pricing, layout/print engine, designer/uploads, proofs/checkout/pipeline, CSV merge/worker, dashboards, and polish (gallery, motion, HTML email, accessibility, docs). The hub, calculator, configurator, gallery, visitor designer, local proof preview, and local CSV merge run without a migrated schema by using the seed catalogue. Saving jobs, attaching a stored CSV, approving stored proofs, paying, running the print worker, and using the dashboards need a connected Supabase project with migrations applied. If the service role lacks table GRANTs, dashboards show Postgres `42501` rather than an empty list. Razorpay keys are required to start checkout; missing keys return 503 and never mark an order paid. See [`docs/PHASE0.md`](./docs/PHASE0.md) through [`docs/PHASE8.md`](./docs/PHASE8.md).
+**Status:** built and deployed at [platen-rose.vercel.app](https://platen-rose.vercel.app). Payments run in Razorpay test mode, in INR. The phase notes in [`docs/`](./docs) record how each part was built.
 
 ---
 
@@ -35,8 +35,8 @@ Out of scope: subscriptions or recurring billing, quote-request forms, live Xero
 | CSV | papaparse |
 | Validation | Zod, shared by client and server |
 | Payments | Razorpay test mode |
-| Email | nodemailer over SMTP, with React Email templates |
-| Tests | Vitest and Playwright |
+| Email | nodemailer over SMTP, with HTML string templates (D-39) |
+| Tests | Vitest |
 | Hosting | Vercel |
 
 Next.js 16 uses `proxy.ts` exporting `proxy`, not `middleware.ts`.
@@ -66,7 +66,7 @@ src/
   components/
 supabase/              migrations, seed.sql
 assets/fonts/
-tests/                 unit, integration, e2e
+tests/                 unit, integration
 docs/SCHEMA.md
 ```
 
@@ -98,7 +98,7 @@ docs/SCHEMA.md
    npm run build
    ```
 
-   `npm test` runs Vitest. Playwright is listed in the spec stack and is not wired in this repo.
+   `npm test` runs Vitest. There are no automated browser tests; SPEC lists Playwright, and it was not added.
 
    Optional Phase 0 spike (writes PDF, PNG, preview, and a report under `artifacts/phase0/`):
 
@@ -161,64 +161,23 @@ Razorpay test-mode payment details belong in the submission notes after Phase 0 
 
 ---
 
-## Phase 0 status
+## What works
 
-Local proofs are in place. The spec still requires these four checks on the **live URL**, not only locally. Details are in [`docs/PHASE0.md`](./docs/PHASE0.md).
+- **Shop:** six divisions, instant VAT-inclusive prices, a calculator and a gallery of engine-made samples.
+- **Artwork:** design in the browser with templates, logos, text size limits and letter spacing, or upload a finished PDF, SVG or PNG. Both print through `layoutDesign()`.
+- **Proofs:** numbered versions, approve or request changes, and a log of who decided and when. Designed jobs are approved before payment. Uploaded jobs are paid for, checked by staff, then approved (D-2).
+- **CSV merge:** column mapping, row checks, a sample-row proof and one print file per row.
+- **Print files:** PDF and PNG with bleed, unlocked only by an approved proof and a paid order. Admin only.
+- **Accounts:** orders, proofs, saved designs, invoices and one-click reorder.
+- **Admin:** job pipeline, artwork replacement, print runs, prices, extras, volume discounts, templates, users, reports and the accounting export.
 
-### Works locally
-
-- App Router shell, `/phase0`, and `src/proxy.ts` exporting `proxy`.
-- Print spike: PDF and PNG for a 210 × 148 mm race number (`GET /api/internal/phase0/print?format=pdf|png|json`).
-- PDF upload preview (`GET`/`POST /api/internal/phase0/pdf-preview`) using pdfjs-dist and @napi-rs/canvas.
-- Razorpay and nodemailer seams. Without keys, payment and email routes return 503. They do not report a fake successful charge or send.
-
-### Blocked on credentials or accounts
+### Checked on the live site
 
 | Check | Status |
 |---|---|
-| New Vercel account and live URL | Not done |
-| New Supabase project | Not done. Session refresh stays off until the URL and publishable key are set |
-| Deployed route that outputs a PDF and a PNG | Local only; live URL pending |
-| Rendered PDF upload preview on the live URL | Local only; live URL pending |
-| One Razorpay GBP test payment | Refused on 30 December 2026: merchant accepts domestic Indian cards only. Shop switched to INR (D-8, `SPEC.md` §9.4) |
-| One email to an outside address | Blocked until `SMTP_*` and `EMAIL_FROM` exist |
-| Custom SMTP and Confirm email off in Supabase | Owner setup, not local code |
-
-The GBP test payment was refused. Currency is INR, rates and setup fees are × 100, and the reason is in `DECISIONS.md`. Apply `supabase/migrations/20261230190000_inr_fallback.sql` on an existing GBP database. Never show one currency and charge another.
-
-## Phase 1 status
-
-Foundations are in the repo: migrations, RLS, seed, auth shells, and permission tests. Details are in [`docs/PHASE1.md`](./docs/PHASE1.md). Auth pages still need a Supabase project.
-
-## Phase 2 status
-
-Catalogue, `priceJob`, the hub, the calculator, and `/products/[slug]` are in place. Every row in `SPEC.md` §6.3 is covered by unit tests. Visitors can configure and price without an account. Checkout and full dashboards are later phases.
-
-## Phase 3 status
-
-`fitText`, `layoutDesign`, production PDF/PNG renderers, and §8.3 filenames are in place. SPEC §7.4 goldens and PDF box tests pass. Generate files with `npm run phase3:print` or `GET /api/internal/print`. Details are in [`docs/PHASE3.md`](./docs/PHASE3.md).
-
-## Phase 4 status
-
-The Konva designer, templates, print-area constraints, local draft autosave, upload preflight, and print-readiness score are in place. Open `/design/draft?product=race-event-numbers` or use **Design this job** on a product page. Saving a job and storing uploads need Supabase. Details are in [`docs/PHASE4.md`](./docs/PHASE4.md).
-
-## Phase 5 status
-
-Proof versions, the approval gate, `advanceJob()`, checkout, webhook handling, TEST MODE invoices, and the accounting CSV are in place. Open `/proofs/preview` after designing, or `/cart` and `/checkout` when signed in. Apply `supabase/migrations/` including `20261230140000_phase5_checkout_lock.sql` before stored proofs and payments. Details are in [`docs/PHASE5.md`](./docs/PHASE5.md).
-
-## Phase 6 status
-
-CSV parse, column mapping, row validation, contact-sheet proof, the 25-row print worker, and admin ZIP download are in place. Open `/design/draft?product=race-event-numbers`, use the CSV panel, or `/csv/preview?product=race-event-numbers` after designing. Stored CSV jobs and the worker need Supabase with migrations applied. Details are in [`docs/PHASE6.md`](./docs/PHASE6.md).
-
-## Phase 7 status
-
-Customer and admin dashboards, reorder, reports, and accounting export are in place. Apply `supabase/migrations/20261230160000_phase7_grants_reports.sql` so the service role can read dashboard tables. Details are in [`docs/PHASE7.md`](./docs/PHASE7.md).
-
-## Phase 8 status
-
-The public gallery, sample-work labels, motion, HTML email templates, skip link, and docs updates are in place. Open `/gallery`. Gallery PNGs are engine samples under `public/gallery/`. Apply `supabase/migrations/20261230180000_phase8_gallery_specs.sql` after the Phase 7 grants migration. Details are in [`docs/PHASE8.md`](./docs/PHASE8.md).
-
-Each phase ends with passing tests. Do not start a phase while the previous one is failing.
+| Vercel deployment and Supabase project | Done |
+| Razorpay test payment | Done in INR. GBP was refused on 30 December 2026 because the merchant account takes domestic Indian cards only (D-8) |
+| Email through SMTP | Sending. Reserved test addresses are refused on purpose (D-49) |
 
 ---
 
@@ -229,7 +188,7 @@ Use a **new** Vercel account and a **new** Supabase project. Do not reuse a pers
 1. **Supabase project** — Postgres, Auth, and Storage. Apply migrations in filename order, including `20261230160000_phase7_grants_reports.sql` and `20261230180000_phase8_gallery_specs.sql`, then `supabase/seed.sql`.
 2. **Supabase Auth email** — set custom SMTP **and** turn off "Confirm email". Built-in Supabase mail only delivers to the project team, at about 2 messages per hour, so a reviewer's signup email would never arrive.
 3. **SMTP for app email** — a verified domain, or a provider that allows a verified single sender. Resend's `resend.dev` sender only delivers to your own address.
-4. **Razorpay test mode** — key id, key secret, and webhook secret. Enable international payments if Phase 0 keeps GBP.
+4. **Razorpay test mode** — key id, key secret, and webhook secret.
 5. **Storage and uploads** — private buckets `artwork`, `proofs`, `invoices`, `production`; public-read `public-media`. Cap uploads at 25 MB. Free Supabase storage is 1 GB total and 50 MB per file.
 6. **Vercel** — environment variables, `INTERNAL_SECRET` for the print worker, `CRON_SECRET` for keep-alive. Add a daily cron that runs a small database query so a free Supabase project does not pause after a week of inactivity.
 7. **Native packages** — keep resvg and napi-canvas in `serverExternalPackages`; include fonts through `outputFileTracingIncludes`.
@@ -241,7 +200,8 @@ Use a **new** Vercel account and a **new** Supabase project. Do not reuse a pers
 ## Known limits
 
 - PDFs use CMYK values converted by formula, with no ICC profile. Output is not claimed as PDF/X (D-15).
-- Images in design PDFs are embedded in RGB.
+- Images and uploaded PDFs keep the colours they were supplied in; they are not converted to CMYK. One-colour products are the exception and print black only (D-52).
+- AI and EPS files are stored but cannot be proofed automatically. Staff replace them with a PDF from the job page.
 - Delivery is included in the price; `delivery_minor` is 0 (D-10).
 - Gallery images are engine-made samples labelled "Sample work" (D-13).
 - Invoice PDFs in test mode are marked "TEST MODE: not a valid tax invoice".
@@ -254,7 +214,7 @@ Use a **new** Vercel account and a **new** Supabase project. Do not reuse a pers
 | File | Purpose |
 |---|---|
 | [`SPEC.md`](./SPEC.md) | Build spec |
-| [`DECISIONS.md`](./DECISIONS.md) | PRD ambiguities and decisions D-1 to D-40 |
+| [`DECISIONS.md`](./DECISIONS.md) | PRD ambiguities and the decisions made on them |
 | [`docs/SCHEMA.md`](./docs/SCHEMA.md) | Tables, relationships, RLS, storage |
 | [`docs/PHASE0.md`](./docs/PHASE0.md) | Phase 0 local proofs and blocked live checks |
 | [`docs/PHASE1.md`](./docs/PHASE1.md) | Phase 1 foundations, RLS, and permission tests |

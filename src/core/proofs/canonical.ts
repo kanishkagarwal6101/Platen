@@ -33,5 +33,14 @@ export type ProofSnapshot = {
     assetId: string;
     sha256: string | null;
     mime: string;
+    /** Where the file sits on the piece, fixed at approval. Absent before D-50. */
+    design?: unknown;
   } | null;
 };
+
+/** The artwork that was approved, drawn here or uploaded. */
+export function snapshotDesign(snapshot: ProofSnapshot): unknown {
+  return snapshot.artworkSource === "designer"
+    ? snapshot.design
+    : (snapshot.upload?.design ?? null);
+}

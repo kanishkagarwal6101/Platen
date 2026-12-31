@@ -20,7 +20,7 @@ export default async function AccountDesignsPage() {
     return (
       <EmptyState
         title="No saved designs"
-        body="Approving a preview saves the artwork here, with the size, material, and a print-readiness score."
+        body="Approving a proof saves the artwork here, with the size, material, and a print-readiness score."
       />
     );
   }

@@ -13,6 +13,7 @@ import {
 } from "@/core/naming/print-filename";
 import { canUnlockFiles, latestProof } from "@/core/pipeline/unlock";
 import type { ProofSnapshot } from "@/core/proofs/canonical";
+import { loadDesignImages } from "@/server/assets/stored-artwork";
 import { hashesMatch } from "@/server/proofs/hash";
 import { renderPrintFiles } from "@/server/rendering/print-engine";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
@@ -227,7 +228,7 @@ export async function processPrintRun(printRunId: string): Promise<{
   }
   const orderQuery = await supabase
     .from("orders")
-    .select("id, order_number, status")
+    .select("id, account_id, order_number, status")
     .eq("id", job.order_id)
     .maybeSingle();
   const order = orderQuery.data;
@@ -307,6 +308,12 @@ export async function processPrintRun(printRunId: string): Promise<{
     const config = parseProductConfig(productQuery.data.config);
     const design = parseDesign(snapshot.design);
     const fields = designFieldNames(design);
+    const images = await loadDesignImages({
+      accountId: order.account_id,
+      design,
+      dpi: config.print.dpi,
+      colourMode: config.print.colourMode,
+    });
     const approvalDate = await approvalDateForProof(current.id);
     const batch = nextPrintBatch(claimed.data.rows_done, csvRows.length);
 
@@ -319,6 +326,7 @@ export async function processPrintRun(printRunId: string): Promise<{
       }
       const rendered = await renderPrintFiles({
         design,
+        images,
         fields: row.values,
         rules: {
           bleedMm: config.print.bleedMm,
@@ -407,6 +415,7 @@ export async function processPrintRun(printRunId: string): Promise<{
     if (firstRow) {
       const mainPng = await renderPrintFiles({
         design,
+        images,
         fields: firstRow.values,
         rules: {
           bleedMm: config.print.bleedMm,

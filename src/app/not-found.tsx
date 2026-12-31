@@ -13,7 +13,7 @@ export default function NotFound() {
         preview, it may belong to another account.
       </p>
       <Link href="/" className="text-ink underline">
-        Back to the hub
+        Back to the home page
       </Link>
     </main>
   );

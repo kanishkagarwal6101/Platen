@@ -1,14 +1,20 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUserApi } from "@/server/auth/session";
-import { handleAuthRouteError, jsonError } from "@/server/http/auth-response";
+import { jsonError } from "@/server/http/auth-response";
+import { handlePipelineRouteError } from "@/server/http/pipeline-response";
 import { accountIdForUser } from "@/server/jobs/account";
 import { loadProductBySlug } from "@/server/catalogue/load-catalogue";
 import {
+  blockingIssue,
   inspectUpload,
   UploadInspectError,
 } from "@/server/uploads/inspect-upload";
-import { createServiceSupabase } from "@/server/supabase/admin-client";
+import {
+  recordUpload,
+  requireEditableJob,
+  switchToUploadedArtwork,
+} from "@/server/uploads/attach-artwork";
 import { getSupabasePublicConfig, getSupabaseSecretKey } from "@/server/env";
 import { createUserSupabase } from "@/server/supabase/user-client";
 
@@ -52,6 +58,10 @@ export async function POST(request: Request) {
       return jsonError(404, "NOT_FOUND", "Not found.");
     }
 
+    if (parsed.data.jobId) {
+      await requireEditableJob({ jobId: parsed.data.jobId, accountId });
+    }
+
     const found = await loadProductBySlug(parsed.data.productSlug);
     if (!found) {
       return jsonError(404, "NOT_FOUND", "Not found.");
@@ -74,16 +84,13 @@ export async function POST(request: Request) {
       asLogo: parsed.data.asLogo === true,
     });
 
-    const blocking = inspected.issues.filter(
-      (issue) =>
-        issue.code === "ASPECT_RATIO" || issue.code === "IMAGE_DPI_LOW",
-    );
-    if (blocking.length > 0 && !inspected.manualProof) {
+    const blocked = blockingIssue(inspected);
+    if (blocked && !inspected.manualProof) {
       return NextResponse.json(
         {
           error: {
-            code: blocking[0]?.code ?? "PREFLIGHT",
-            message: blocking[0]?.message ?? "The upload failed preflight.",
+            code: blocked.code,
+            message: blocked.message,
             details: inspected.issues,
           },
         },
@@ -91,49 +98,26 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabase = createServiceSupabase();
-    const { data: asset, error } = await supabase
-      .from("assets")
-      .insert({
-        account_id: accountId,
-        job_id: parsed.data.jobId ?? null,
-        kind: parsed.data.asLogo ? "logo" : "artwork",
-        path: parsed.data.path,
-        mime: inspected.mime,
-        bytes: inspected.bytes,
-        width_px: inspected.widthPx,
-        height_px: inspected.heightPx,
-        sha256: inspected.sha256,
-      })
-      .select("id")
-      .single();
-    if (error || !asset) {
-      return jsonError(500, "SAVE_FAILED", "Could not record the upload.");
-    }
+    const assetId = await recordUpload({
+      accountId,
+      jobId: parsed.data.jobId ?? null,
+      kind: parsed.data.asLogo ? "logo" : "artwork",
+      path: parsed.data.path,
+      inspected,
+    });
 
     if (parsed.data.jobId && !parsed.data.asLogo) {
-      await supabase
-        .from("jobs")
-        .update({
-          artwork_source: "upload",
-          needs_staff_check: true,
-        })
-        .eq("id", parsed.data.jobId);
-      try {
-        const { createProofVersion } = await import("@/server/proofs/create-proof");
-        await createProofVersion({
-          jobId: parsed.data.jobId,
-          actorId: user.id,
-          actorRole: "customer",
-          accountId,
-        });
-      } catch {
-        // Upload stays stored even if proof rendering fails; staff can re-issue.
-      }
+      // No proof yet: staff check the file and then issue one (D-2).
+      await switchToUploadedArtwork({
+        jobId: parsed.data.jobId,
+        actorId: user.id,
+        needsStaffCheck: true,
+        note: "Customer uploaded artwork.",
+      });
     }
 
     return NextResponse.json({
-      assetId: asset.id,
+      assetId,
       stored: true,
       kind: inspected.kind,
       widthPx: inspected.widthPx,
@@ -149,6 +133,6 @@ export async function POST(request: Request) {
     if (error instanceof UploadInspectError) {
       return jsonError(error.status, error.code, error.message);
     }
-    return handleAuthRouteError(error);
+    return handlePipelineRouteError(error);
   }
 }

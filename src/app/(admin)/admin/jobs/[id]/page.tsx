@@ -2,10 +2,13 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
 import { nextAdminStage } from "@/core/pipeline/advance";
+import { staffCanReplaceArtwork } from "@/core/pipeline/artwork-edit";
+import { decisionWords, proofStatusWords } from "@/core/pipeline/status-words";
 import { isJobStage } from "@/core/pipeline/stages";
 import { formatMinor } from "@/core/money";
 import { AdminJobActions } from "@/components/admin/job-actions";
 import { AdminJobFiles } from "@/components/admin/job-files";
+import { ReplaceArtwork } from "@/components/admin/replace-artwork";
 import { ReopenProof } from "@/components/admin/reopen-proof";
 import { GrantError } from "@/components/dashboard/grant-error";
 import { requireAdmin } from "@/server/auth/session";
@@ -120,6 +123,7 @@ export default async function AdminJobPage({
             ))}
           </ul>
         )}
+        {staffCanReplaceArtwork(job.stage) ? <ReplaceArtwork jobId={job.id} /> : null}
       </section>
 
       <section className="glass p-5 sm:p-6">
@@ -128,12 +132,14 @@ export default async function AdminJobPage({
           {detail.proofs.map((proof) => (
             <li key={proof.id} className="text-sm">
               <Link href={`/proofs/${proof.id}`} className="text-accent">
-                v{proof.version} · {proof.status}
+                v{proof.version} · {proofStatusWords(proof.status)}
               </Link>
               <ul className="mt-1 text-muted">
                 {proof.decisions.map((decision) => (
                   <li key={decision.id}>
-                    {decision.decision} · {decision.decided_at.slice(0, 10)}
+                    {decisionWords(decision.decision)} by{" "}
+                    {decision.decidedByName} on{" "}
+                    {decision.decided_at.slice(0, 16).replace("T", " ")} UTC
                     {decision.comment ? ` · ${decision.comment}` : ""}
                   </li>
                 ))}

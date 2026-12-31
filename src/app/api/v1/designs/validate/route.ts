@@ -4,6 +4,7 @@ import { validateDesign } from "@/core/constraints/validate-design";
 import { designSchema } from "@/core/layout/design";
 import { scoreDesign } from "@/core/preflight/score-design";
 import { loadProductBySlug } from "@/server/catalogue/load-catalogue";
+import { loadSessionAssetMeta } from "@/server/assets/session-images";
 import { loadAllGlyphFonts } from "@/server/fonts";
 import { apiError } from "@/server/http/errors";
 
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
     fonts: loadAllGlyphFonts(),
     rules: { ...rules, dpi: found.division.product.config.print.dpi },
     placeholders: parsed.data.placeholders,
+    assets: await loadSessionAssetMeta(parsed.data.design),
   });
   if (!checked.ok) {
     return NextResponse.json(

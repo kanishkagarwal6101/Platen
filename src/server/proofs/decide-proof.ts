@@ -4,6 +4,7 @@ import { latestProof } from "@/core/pipeline/unlock";
 import { parseDesign } from "@/core/layout/design";
 import { parseProductConfig } from "@/core/catalogue/product-config";
 import { scoreDesign } from "@/core/preflight/score-design";
+import { loadDesignAssetMeta } from "@/server/assets/stored-artwork";
 import { loadAllGlyphFonts } from "@/server/fonts";
 import { advanceJob } from "@/server/pipeline/advance-job";
 import { PipelineError } from "@/server/pipeline/errors";
@@ -45,6 +46,13 @@ export async function approveProof(args: {
   if (loaded.latest.id !== loaded.proof.id) {
     throw new PipelineError(409, "NEWER_VERSION", "A newer version is ready.");
   }
+  if (loaded.proof.snapshot.artworkSource === "upload" && loaded.job.needs_staff_check) {
+    throw new PipelineError(
+      409,
+      "STAFF_CHECK_PENDING",
+      "We are still checking your artwork. We will email you when the proof is ready to approve.",
+    );
+  }
   if (args.snapshotHash !== loaded.proof.snapshot_hash) {
     throw new PipelineError(409, "HASH_MISMATCH", "The proof hash does not match.");
   }
@@ -85,6 +93,7 @@ export async function approveProof(args: {
       readiness = scoreDesign({
         design,
         fonts: loadAllGlyphFonts(),
+        assets: await loadDesignAssetMeta(args.accountId, design),
         rules: {
           safeMm: productConfig.print.safeMm,
           keepouts: productConfig.print.keepouts,
@@ -215,7 +224,7 @@ async function loadProofForCustomer(proofId: string, accountId: string) {
   const record = proof as ProofRecord;
   const { data: job } = await supabase
     .from("jobs")
-    .select("id, order_id, product_id, config, stage")
+    .select("id, order_id, product_id, config, stage, needs_staff_check")
     .eq("id", record.job_id)
     .maybeSingle();
   if (!job) {

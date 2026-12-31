@@ -1,9 +1,11 @@
 import type { DesignLayout, DrawItem } from "@/core/layout/layout-design";
 import { mmToPx } from "@/core/units";
+import { imageFor, type PrintImages } from "@/server/rendering/print-images";
 
 export type SvgRenderOptions = {
   dpi: number;
   cutLine?: boolean;
+  images?: PrintImages;
 };
 
 function escapeXml(value: string): string {
@@ -14,10 +16,16 @@ function escapeXml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function drawItemSvg(item: DrawItem): string {
+function drawItemSvg(item: DrawItem, images: PrintImages | undefined): string {
   if (item.kind === "image") {
-    // Image bytes are a Phase 4 upload concern. The box is reserved so layout stays shared.
-    return "";
+    const image = imageFor(images, item.assetId);
+    const href = `data:${image.mime};base64,${Buffer.from(image.bytes).toString("base64")}`;
+    const centreX = item.xMm + item.wMm / 2;
+    const centreY = item.yMm + item.hMm / 2;
+    return (
+      `<g transform="translate(${centreX} ${centreY}) rotate(${item.rotation})${item.flipX ? " scale(-1 1)" : ""}">` +
+      `<image x="${-item.wMm / 2}" y="${-item.hMm / 2}" width="${item.wMm}" height="${item.hMm}" preserveAspectRatio="none" href="${href}"/></g>`
+    );
   }
   if (item.kind === "stroke") {
     const width = item.strokeWidthMm ?? 0.2;
@@ -47,7 +55,7 @@ export function layoutToSvg(
     );
   }
   for (const item of layout.items) {
-    parts.push(drawItemSvg(item));
+    parts.push(drawItemSvg(item, options.images));
   }
   if (options.cutLine) {
     parts.push(

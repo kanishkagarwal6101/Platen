@@ -8,6 +8,7 @@ import {
   printOutputLabel,
 } from "@/core/naming/print-filename";
 import { loadFontMap } from "@/server/fonts";
+import type { PrintImages } from "@/server/rendering/print-images";
 import { renderPrintPdf, type PrintBoxes } from "@/server/rendering/print-pdf";
 import { renderPrintPng } from "@/server/rendering/print-png";
 
@@ -66,6 +67,7 @@ export async function renderPrintFiles(args: {
   rules: PrintEngineRules;
   fields?: Readonly<Record<string, string>>;
   names?: PrintNameParts;
+  images?: PrintImages;
 }): Promise<PrintEngineResult> {
   const started = Date.now();
   const laid = layoutDesign({
@@ -87,8 +89,11 @@ export async function renderPrintFiles(args: {
 
   // Preview and proof stay readable; only production output is mirrored.
   const production = args.rules.mirror ? mirrorLayout(laid.layout) : laid.layout;
-  const pdf = await renderPrintPdf(production, { cutLine: args.rules.cutLine });
-  const png = renderPrintPng(production, args.rules.dpi);
+  const pdf = await renderPrintPdf(production, {
+    cutLine: args.rules.cutLine,
+    images: args.images,
+  });
+  const png = renderPrintPng(production, args.rules.dpi, args.images);
 
   const output = args.names
     ? printOutputLabel({

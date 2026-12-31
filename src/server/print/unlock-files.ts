@@ -5,7 +5,8 @@ import { parseProductConfig } from "@/core/catalogue/product-config";
 import { parseDesign } from "@/core/layout/design";
 import { canUnlockFiles, latestProof } from "@/core/pipeline/unlock";
 import { productionObjectPath } from "@/core/naming/print-filename";
-import type { ProofSnapshot } from "@/core/proofs/canonical";
+import { snapshotDesign, type ProofSnapshot } from "@/core/proofs/canonical";
+import { loadDesignImages } from "@/server/assets/stored-artwork";
 import { hashesMatch } from "@/server/proofs/hash";
 import { renderPrintFiles } from "@/server/rendering/print-engine";
 import { createServiceSupabase } from "@/server/supabase/admin-client";
@@ -29,7 +30,7 @@ export async function unlockJobFiles(jobId: string): Promise<void> {
   }
   const { data: order } = await supabase
     .from("orders")
-    .select("id, order_number, status")
+    .select("id, account_id, order_number, status")
     .eq("id", job.order_id)
     .maybeSingle();
   if (!order) {
@@ -60,10 +61,6 @@ export async function unlockJobFiles(jobId: string): Promise<void> {
     return;
   }
   if (!current || !snapshot) {
-    return;
-  }
-
-  if (snapshot.artworkSource !== "designer" || !snapshot.design) {
     return;
   }
 
@@ -115,13 +112,12 @@ export async function unlockJobFiles(jobId: string): Promise<void> {
     return;
   }
   const config = parseProductConfig(product.config);
-  const design = parseDesign(snapshot.design);
-
   const { data: decision } = await supabase
     .from("proof_decisions")
     .select("decided_at")
     .eq("proof_id", current.id)
-    .eq("decision", "approved")
+    // A reorder carries its approval over instead of recording a new one.
+    .in("decision", ["approved", "carried_over"])
     .order("decided_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -148,8 +144,21 @@ export async function unlockJobFiles(jobId: string): Promise<void> {
   }
 
   try {
+    const approved = snapshotDesign(snapshot);
+    if (!approved) {
+      throw new Error(
+        "This approved proof has no printable artwork. Reopen it and issue a new version.",
+      );
+    }
+    const design = parseDesign(approved);
     const rendered = await renderPrintFiles({
       design,
+      images: await loadDesignImages({
+        accountId: order.account_id,
+        design,
+        dpi: config.print.dpi,
+        colourMode: config.print.colourMode,
+      }),
       rules: {
         bleedMm: config.print.bleedMm,
         dpi: config.print.dpi,

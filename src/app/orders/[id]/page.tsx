@@ -115,20 +115,20 @@ export default async function OrderPage({
                   <StageTracker stage={job.stage} />
                 </div>
                 <p className="mt-3 text-sm text-muted">
-                  You can download the approved preview, your uploads, and the invoice.
+                  You can download the approved proof, your uploads, and the invoice.
                   Print files stay with the shop.
                 </p>
                 {proofUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={proofUrl}
-                    alt={`Preview for job ${job.job_no}`}
+                    alt={`Proof for job ${job.job_no}`}
                     className="mt-4 max-h-72 rounded-2xl object-contain"
                   />
                 ) : null}
                 {current ? (
                   <Link href={`/proofs/${current.id}`} className="mt-2 inline-block text-accent">
-                    Open preview v{current.version}
+                    Open proof, version {current.version}
                   </Link>
                 ) : null}
                 <ul className="mt-2 grid gap-1 text-sm">

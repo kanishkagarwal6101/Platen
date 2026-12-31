@@ -49,6 +49,8 @@ export type LaidOutImage = {
   wMm: number;
   hMm: number;
   rotation: number;
+  /** Set on mirrored production output, so the pixels flip as well as the box. */
+  flipX?: boolean;
 };
 
 export type DrawItem = LaidOutPath | LaidOutImage;

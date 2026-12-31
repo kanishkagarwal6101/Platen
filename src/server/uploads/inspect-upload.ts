@@ -15,6 +15,7 @@ import {
   matchesTrimOrBleed,
 } from "@/core/preflight/upload-checks";
 import { renderPdfPreview } from "@/server/rendering/pdf-preview";
+import { rasteriseLogo } from "@/server/rendering/print-images";
 
 export type InspectedUpload = {
   kind: "pdf" | "png" | "jpeg" | "svg" | "ai-pdf" | "ai-manual";
@@ -30,6 +31,15 @@ export type InspectedUpload = {
   manualProof: boolean;
   issues: { code: string; message: string }[];
 };
+
+const BLOCKING_CODES = ["ASPECT_RATIO", "IMAGE_DPI_LOW"];
+
+/** The first problem that stops a file from printing, or null if it can go ahead. */
+export function blockingIssue(
+  inspected: Pick<InspectedUpload, "issues">,
+): { code: string; message: string } | null {
+  return inspected.issues.find((issue) => BLOCKING_CODES.includes(issue.code)) ?? null;
+}
 
 export class UploadInspectError extends Error {
   readonly code: string;
@@ -49,6 +59,16 @@ function sha256(bytes: Uint8Array): string {
 
 function pdfPointsToMm(points: number): number {
   return (points * 25.4) / 72;
+}
+
+/** Says what size to export, because "wrong aspect ratio" does not help anyone. */
+function sizeIssue(args: { trimWMm: number; trimHMm: number; bleedMm: number }) {
+  const bleedW = args.trimWMm + args.bleedMm * 2;
+  const bleedH = args.trimHMm + args.bleedMm * 2;
+  return {
+    code: "ASPECT_RATIO",
+    message: `The file is a different shape from this ${args.trimWMm} × ${args.trimHMm} mm item. Export it at ${args.trimWMm} × ${args.trimHMm} mm${args.bleedMm > 0 ? `, or ${bleedW} × ${bleedH} mm with bleed` : ""}.`,
+  };
 }
 
 export async function inspectUpload(args: {
@@ -103,9 +123,10 @@ export async function inspectUpload(args: {
 
   if (detected === "pdf") {
     try {
-      const preview = await renderPdfPreview(args.bytes, 1.5);
-      const widthMm = pdfPointsToMm(preview.widthPx / 1.5);
-      const heightMm = pdfPointsToMm(preview.heightPx / 1.5);
+      // pdf.js empties the buffer it is given, and the logo path reads it again.
+      const preview = await renderPdfPreview(args.bytes.slice(), 1.5);
+      const widthMm = pdfPointsToMm(preview.widthPt);
+      const heightMm = pdfPointsToMm(preview.heightPt);
       if (
         !args.asLogo &&
         !matchesTrimOrBleed(
@@ -114,18 +135,17 @@ export async function inspectUpload(args: {
           args.bleedMm,
         )
       ) {
-        issues.push({
-          code: "ASPECT_RATIO",
-          message: "The page aspect ratio must match the trim or bleed size within 1%.",
-        });
+        issues.push(sizeIssue(args));
       }
+      // A vector logo has no pixels, so it counts at the size we rasterise it.
+      const logo = args.asLogo ? await rasteriseLogo(args.bytes) : null;
       return {
         kind: "pdf",
         mime: "application/pdf",
         bytes: args.bytes.byteLength,
         sha256: hash,
-        widthPx: preview.widthPx,
-        heightPx: preview.heightPx,
+        widthPx: logo?.widthPx ?? preview.widthPx,
+        heightPx: logo?.heightPx ?? preview.heightPx,
         widthMm,
         heightMm,
         previewPng: preview.pngBytes,
@@ -150,6 +170,15 @@ export async function inspectUpload(args: {
       );
     }
     if (!args.asLogo) {
+      if (
+        !matchesTrimOrBleed(
+          { wMm: size.widthPx, hMm: size.heightPx },
+          { wMm: args.trimWMm, hMm: args.trimHMm },
+          args.bleedMm,
+        )
+      ) {
+        issues.push(sizeIssue(args));
+      }
       const dpi = effectiveDpi(size.widthPx, size.heightPx, {
         wMm: args.trimWMm,
         hMm: args.trimHMm,
@@ -192,13 +221,31 @@ export async function inspectUpload(args: {
   if (!pixelsWithinLimit(raster.width, raster.height)) {
     throw new UploadInspectError(422, "IMAGE_SIZE", "The SVG raster is too large.");
   }
+  if (
+    !args.asLogo &&
+    !matchesTrimOrBleed(
+      { wMm: raster.width, hMm: raster.height },
+      { wMm: args.trimWMm, hMm: args.trimHMm },
+      args.bleedMm,
+    )
+  ) {
+    issues.push(sizeIssue(args));
+  }
+  if (/<text[\s>]/i.test(clean)) {
+    issues.push({
+      code: "SVG_LIVE_TEXT",
+      message:
+        "This SVG has live text, and we may not have its font. Convert text to outlines and upload it again.",
+    });
+  }
+  const logo = args.asLogo ? await rasteriseLogo(args.bytes) : null;
   return {
     kind: "svg",
     mime: "image/svg+xml",
     bytes: args.bytes.byteLength,
     sha256: hash,
-    widthPx: raster.width,
-    heightPx: raster.height,
+    widthPx: logo?.widthPx ?? raster.width,
+    heightPx: logo?.heightPx ?? raster.height,
     widthMm: args.trimWMm,
     heightMm: args.trimHMm,
     previewPng: png,

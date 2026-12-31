@@ -5,6 +5,7 @@ import { csvSnapshotRowSchema } from "@/core/csv/snapshot";
 import { designSchema } from "@/core/layout/design";
 import { loadProductBySlug } from "@/server/catalogue/load-catalogue";
 import { apiError } from "@/server/http/errors";
+import { loadSessionDesignImages } from "@/server/assets/session-images";
 import { renderContactSheetPng } from "@/server/proofs/contact-sheet";
 
 export const runtime = "nodejs";
@@ -42,6 +43,10 @@ export async function POST(request: Request) {
       bleedMm: found.division.product.config.print.bleedMm,
       safeMm: found.division.product.config.print.safeMm,
       colourMode: found.division.product.config.print.colourMode,
+      images: await loadSessionDesignImages(
+        parsed.data.design,
+        found.division.product.config.print.colourMode,
+      ),
     });
     return new NextResponse(Buffer.from(sheet.pngBytes), {
       headers: {

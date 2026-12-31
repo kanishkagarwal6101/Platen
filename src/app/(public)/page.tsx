@@ -2,7 +2,7 @@ import Link from "next/link";
 import { InstantCalculator } from "@/components/configurator/instant-calculator";
 import { SetupPreview } from "@/components/configurator/setup-preview";
 import { GalleryCard } from "@/components/gallery/gallery-card";
-import { ProductArt, productGlow } from "@/components/gallery/product-art";
+import { ProductArt, PRODUCT_GLOW } from "@/components/gallery/product-art";
 import { formatMinor } from "@/core/money";
 import { fromPriceGrossMinor } from "@/core/pricing/from-price";
 import type { ProductView } from "@/lib/catalogue-view";
@@ -19,8 +19,8 @@ const STEPS = [
     body: "Start from a template in the browser, or send us your finished artwork.",
   },
   {
-    title: "Approve, then we print",
-    body: "You see exactly what will be printed. Nothing goes to press until you say yes.",
+    title: "Approve your proof",
+    body: "The proof shows exactly what will be printed. Nothing goes to production until you approve it.",
   },
 ];
 
@@ -134,7 +134,7 @@ export default async function HomePage() {
                 <Link
                   href={`/products/${division.product.slug}`}
                   className="lift relative flex h-[26rem] flex-col overflow-hidden rounded-[28px] border border-white/15"
-                  style={{ background: productGlow(division.product.slug) }}
+                  style={{ background: PRODUCT_GLOW }}
                 >
                   <div className="flex h-[16.5rem] items-center justify-center">
                     {sample ? (

@@ -24,6 +24,21 @@ export function canUnlockFiles(args: {
   return args.snapshotHashMatches;
 }
 
+/**
+ * Asking again for unchanged artwork must not cancel a version the customer is
+ * reviewing or has approved. Only the latest version counts, and a version with
+ * requested changes or a reopened one always needs a fresh issue.
+ */
+export function reusableProof<
+  T extends { version: number; status: string; snapshot_hash: string },
+>(proofs: readonly T[], hash: string): T | null {
+  const latest = latestProof(proofs);
+  if (!latest || latest.snapshot_hash !== hash) {
+    return null;
+  }
+  return latest.status === "pending" || latest.status === "approved" ? latest : null;
+}
+
 export function latestProof<T extends { version: number }>(
   proofs: readonly T[],
 ): T | null {

@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
     "/api/v1/checkout/**": ["./assets/fonts/**/*"],
     "/api/v1/csv/**": ["./assets/fonts/**/*"],
     "/api/internal/print-worker": ["./assets/fonts/**/*"],
+    // These also draw proofs, print files or scores, so they read the fonts too.
+    "/api/v1/admin/**": ["./assets/fonts/**/*"],
+    "/api/v1/uploads/**": ["./assets/fonts/**/*"],
+    "/api/webhooks/**": ["./assets/fonts/**/*"],
+    "/account/designs": ["./assets/fonts/**/*"],
   },
   turbopack: {
     rules: {

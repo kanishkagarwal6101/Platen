@@ -31,7 +31,7 @@ Copied and adapted from `SPEC.md` §2.
 | D-15 | Colour standard not specified | PDFs use CMYK values converted by formula, with no ICC profile. Not claimed as PDF/X | Honest limit. An ICC step can be added in the renderer |
 | D-16 | Seed rates, keep-outs, and option prices beyond the §6.3 worked examples | First material rates match §6.3 where given. Other products get two materials, two options, and keep-out rectangles sized for pin holes and cable ties. Race “Safety pins” is 30000 so the §6.3 race rows can be reproduced | Catalogue numbers must live in the database. Phase 2 pricing tests need the §6.3 inputs to exist as seed rows |
 | D-17 | Storage object paths are not fully specified beyond production filenames | Private objects live under `{account_id}/…`. Production objects live under `{order_number}/…`. Signed URLs last 5 minutes | RLS can test membership from the first path folder without trusting a user filename |
-| D-18 | Catalogue and VAT when Supabase is not configured, and how the server reads `settings` | If the public Supabase URL and key are missing, the storefront uses a local copy of `supabase/seed.sql`. VAT and currency come from `settings` through the service role when the secret key exists; otherwise the seed defaults (GBP, 20%) apply | Visitors must still configure and price (D-11). Customers have no RLS policy on `settings`. The database remains the source of truth once a project is connected |
+| D-18 | Catalogue and VAT when Supabase is not configured, and how the server reads `settings` | If the public Supabase URL and key are missing, the storefront uses a local copy of `supabase/seed.sql`. VAT and currency come from `settings` through the service role when the secret key exists; otherwise the seed defaults (INR, 20%) apply | Visitors must still configure and price (D-11). Customers have no RLS policy on `settings`. The database remains the source of truth once a project is connected |
 | D-19 | `fitText` “line height” is not numbered in the spec | Line height is `(ascender − descender) / unitsPerEm` from the TTF. Text is vertically centred in its box | This is the metric that yields the §7.4 Jost Bold golden start size of 156.94 pt in an 80 mm box |
 | D-20 | Business time zone for production filenames is not named | Approval dates in filenames use `Europe/London` | D-8 treats the shop as UK-style. Regenerating a file must keep the same date stamp |
 | D-21 | Shape element `kind: 'line'` does not say which edge of the box is the line | The line is the horizontal midline of the element box, then rotated around the centre | The box is the hit area; a diagonal would surprise anyone who sized a rule |
@@ -56,11 +56,17 @@ Copied and adapted from `SPEC.md` §2.
 | D-40 | Gallery reads when schema or rows are missing | Fall back to the local seed gallery, the same way the catalogue falls back (D-18, D-26) | Visitors must still see sample work. After migrations and seed, the database remains the source of truth |
 | D-41 | Draft carts keep the currency stored when the job was saved | Opening the cart re-prices draft jobs from current catalogue rates and writes the shop currency onto the draft order | After the INR switch, a cart must not keep showing GBP amounts |
 | D-42 | Checkout lock after a failed Razorpay attempt | If the lock is still active, ask Razorpay whether the order was paid. If it was not, unlock and allow another attempt. Closing or failing Checkout also unlocks | Localhost often never receives the failure webhook, so the 15-minute lock would otherwise block a retry |
-| D-43 | SPEC §13 specifies a light “setup sheet” look; the owner asked for modern glassmorphism | Frosted glass panels over a fixed cyan, magenta, violet and amber gradient; bright primary buttons; same Jost / IBM Plex pairing. Engine samples are shown on CSS material backings (vinyl, card, brass, birch) without altering the artwork. Print previews stay on a light sheet so artwork contrast stays honest. Glass turns opaque under `prefers-reduced-transparency` | The PRD asks for a modern storefront, not a named palette. Customer-facing copy uses everyday words; admin keeps the pipeline names from PRD §11 |
+| D-43 | SPEC §13 specifies a light “setup sheet” look; the owner asked for modern glassmorphism | Frosted glass panels over a neutral dark base, with one orange accent on every main button; same Jost / IBM Plex pairing. Engine samples are shown on CSS material backings (vinyl, card, brass, birch) without altering the artwork. Print previews stay on a light sheet so artwork contrast stays honest. Glass turns opaque under `prefers-reduced-transparency` | PRD §12 asks for a confident accent colour driving every call to action, on a neutral base, and names no palette. Customers and staff both see the pipeline names from PRD §11 |
 | D-44 | Checkout verify waited for print PDFs, invoices and email | Mark the order paid, return, then generate files and mail after the response. Checkout also polls the order if verify is slow | A live payment succeeded while the checkout page still showed a verify error |
 | D-45 | Shop name | Customer-facing name is Platen. Digital Heroes remains the assignment issuer | The owner asked to rename the app |
 | D-46 | Cart remove versus append-only job events | Removing a draft cart item sets `archived_at` on the unpaid quote. The job row and its events stay. Cart, checkout, invoices and the admin queue ignore archived quotes | `job_events` cannot be deleted, so a hard delete of the job fails |
 | D-47 | Storefront pages waited on a fresh catalogue and gallery read every time | Keep the last catalogue and gallery in memory for 30 seconds | Product rates change rarely. A short cache cuts repeat page loads without moving prices into code |
+| D-48 | A repeat request for an approval preview | If the artwork, config and files are unchanged and the latest version is pending or approved, customers get that version back. Staff can still reissue on purpose | Preview rendering takes seconds, so a second click made v2 and cancelled the approval on v1 (SPEC §9.2 rule 6) |
+| D-49 | Mail to test accounts | The mailer refuses reserved test domains (example.com, .test and similar) and logs the message as failed with `RESERVED_ADDRESS` | Test accounts triggered real sends that bounced into the shop inbox |
+| D-50 | How an uploaded file is placed on the product | An upload becomes a design holding one image. A file within 1% of the bleed size fills the bleed, one matching the finished size fills that, and anything else keeps its proportions and is centred | One `layoutDesign()` path draws designs and uploads, so the proof matches the print file for both |
+| D-51 | When a customer can approve uploaded artwork | Staff check the file and issue the proof. Customers cannot issue or approve one while the check is outstanding | D-2 puts the staff check before approval. Replacing the artwork retires earlier proofs and locks print files again |
+| D-52 | Colour of logos and uploaded PDFs | They keep their supplied colours in the PDF. One-colour products turn them pure black | Converting without an ICC profile would shift brand colours. A stamp or engraving can only print one colour |
+| D-53 | What staff can edit in the catalogue | Prices, names, availability and discount steps, entered in normal currency and percent. Adding or deleting a material or extra stays in SQL | PRD §3 lets an administrator manage products and templates. Deleting a row could break jobs that already use it |
 
 ---
 
@@ -251,7 +257,7 @@ Copied and adapted from `SPEC.md` §2.
 
 **Ambiguity.** `SPEC.md` says sizes and prices live in the database, never in code. Phase 1 also left `/api/v1/*` returning 503 without Supabase. Phase 2 still has to let a visitor configure and price (D-11), including on a machine with no project keys. Customers have no RLS policy on `settings`.
 
-**Decision.** When `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is missing, catalogue pages and `GET /api/v1/products`, `GET /api/v1/products/:slug`, and `POST /api/v1/price` use a local copy of `supabase/seed.sql`. When Supabase is configured, those routes read divisions, products, materials, options, and tiers from the database. VAT and currency are read from `settings` with the service role if `SUPABASE_SECRET_KEY` is set; otherwise the seed defaults GBP and 20% apply. Other `/api/v1` routes still require Supabase.
+**Decision.** When `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is missing, catalogue pages and `GET /api/v1/products`, `GET /api/v1/products/:slug`, and `POST /api/v1/price` use a local copy of `supabase/seed.sql`. When Supabase is configured, those routes read divisions, products, materials, options, and tiers from the database. VAT and currency are read from `settings` with the service role if `SUPABASE_SECRET_KEY` is set; otherwise the seed defaults INR and 20% apply. Other `/api/v1` routes still require Supabase.
 
 **Why.** The live price must work before a reviewer has created a project, and the charged price must still be recomputed on the server from catalogue rates. The local copy is a fallback, not a second price list: once the database is connected, seed edits in SQL are what the shop uses.
 
@@ -489,24 +495,7 @@ Copied and adapted from `SPEC.md` §2.
 
 ## Remaining open items
 
-### GBP versus INR — settled in Phase 0
-
-D-8 started as GBP and 20% VAT. On 30 December 2026 the Razorpay test payment in GBP was refused because the merchant account accepts domestic Indian cards only (`International Card Not Allowed`). Per `SPEC.md` §9.4 the shop currency is now INR, every rate and setup fee was multiplied by 100, and the pricing formula did not change. VAT stays 20%. Never show one currency and charge another.
-
-### Razorpay chosen over Stripe
-
-D-9 is decided: Razorpay test mode, not Stripe. The justification is in [D-9](#d-9--stripe-or-an-equivalent). What remains is operational, not a product choice:
-
-- Confirm Razorpay test keys, webhook secret, and (if GBP is kept) international payments.
-- Keep payments behind `PaymentProvider` so the gateway can change later.
-
-### Other items still waiting on the build
-
-These are not PRD ambiguities. They are facts the spec itself marks as unproven or unfinished:
-
-- `pdfjs-dist` PDF upload previews and Vercel deployment were not tested when the spec was written. Phase 0 covers them on the live URL.
 - Test login emails and passwords are created at submission time and sent in the handover email. They are not stored in this repository.
-- Live URL, new Vercel account, and new Supabase project do not exist yet.
 
 ---
 

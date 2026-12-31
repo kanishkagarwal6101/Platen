@@ -1,6 +1,7 @@
 import { EmptyState } from "@/components/ui/empty-state";
 import { GrantError } from "@/components/dashboard/grant-error";
 import { TemplateForm } from "@/components/admin/template-form";
+import { TemplateRow } from "@/components/admin/template-row";
 import { requireAdmin } from "@/server/auth/session";
 import { listAdminProducts, listAdminTemplates } from "@/server/dashboard/admin-catalogue";
 import { loadDashboard } from "@/server/dashboard/load-or-error";
@@ -32,12 +33,17 @@ export default async function AdminTemplatesPage() {
       ) : (
         <ul className="flex flex-col gap-3">
           {templates.map((template) => (
-            <li key={template.id} className="glass p-5 sm:p-6">
-              <p className="text-ink">
-                {template.name} · {template.productName} · {template.group_name} ·{" "}
-                {template.active ? "active" : "inactive"}
-              </p>
-            </li>
+            <TemplateRow
+              key={template.id}
+              template={{
+                id: template.id,
+                name: template.name,
+                groupName: template.group_name,
+                productName: template.productName,
+                active: template.active,
+                designJson: JSON.stringify(template.design, null, 2),
+              }}
+            />
           ))}
         </ul>
       )}

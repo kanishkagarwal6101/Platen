@@ -5,6 +5,7 @@ import {
   jobConfigToQuery,
   parseJobConfigQuery,
   sizeRangeIssues,
+  storedJobConfig,
 } from "@/core/catalogue/job-config";
 
 const config = parseProductConfig({
@@ -66,5 +67,30 @@ describe("job config URL", () => {
     const issues = sizeRangeIssues(config, 10, 50, 1);
     expect(issues[0]?.message).toContain("20");
     expect(issues[0]?.message).toContain("300");
+  });
+
+  it("brings paid extras back when a saved job is reopened", () => {
+    const fallback = defaultJobConfig(config, materials, options);
+    const stored = {
+      widthMm: 80,
+      heightMm: 50,
+      materialId: "mat-1",
+      optionIds: ["paid-lamination", "paid-foil"],
+      shape: "ellipse",
+      orientation: "swapped",
+    };
+    expect(storedJobConfig(stored, 250, fallback, config.shapes)).toEqual({
+      ...stored,
+      quantity: 250,
+    });
+  });
+
+  it("keeps a choice of no extras instead of restoring the defaults", () => {
+    const fallback = defaultJobConfig(config, materials, options);
+    expect(storedJobConfig({ optionIds: [] }, 1, fallback, config.shapes).optionIds).toEqual([]);
+    const query = Object.fromEntries(
+      new URLSearchParams(jobConfigToQuery({ ...fallback, optionIds: [] })),
+    );
+    expect(parseJobConfigQuery(query, fallback, config.shapes).optionIds).toEqual([]);
   });
 });

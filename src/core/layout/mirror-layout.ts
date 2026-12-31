@@ -17,6 +17,7 @@ function mirrorItem(item: DrawItem, pageWidthMm: number): DrawItem {
       ...item,
       xMm: pageWidthMm - item.xMm - item.wMm,
       rotation: -item.rotation,
+      flipX: !item.flipX,
     };
   }
   return mirrorPath(item, pageWidthMm);

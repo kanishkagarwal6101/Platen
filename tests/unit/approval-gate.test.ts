@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canUnlockFiles } from "@/core/pipeline/unlock";
+import { canUnlockFiles, reusableProof } from "@/core/pipeline/unlock";
 import { canPayForJob } from "@/core/pipeline/checkout-gate";
 import { canonicalJson } from "@/core/proofs/canonical";
 import { snapshotHash, hashesMatch } from "@/server/proofs/hash";
@@ -21,6 +21,24 @@ describe("approval gate", () => {
     const right = snapshotHash({ a: 2, b: 1 });
     expect(left).toBe(right);
     expect(canonicalJson({ b: 1, a: 2 })).toBe('{"a":2,"b":1}');
+  });
+
+  it("reuses the current version when the artwork has not changed", () => {
+    const v1 = { version: 1, status: "pending", snapshot_hash: "same" };
+    expect(reusableProof([v1], "same")).toBe(v1);
+    expect(reusableProof([{ ...v1, status: "approved" }], "same")?.version).toBe(1);
+  });
+
+  it("needs a new version when artwork changed, changes were requested, or it was reopened", () => {
+    const v1 = { version: 1, status: "approved", snapshot_hash: "old" };
+    expect(reusableProof([], "old")).toBeNull();
+    expect(reusableProof([v1], "new")).toBeNull();
+    expect(reusableProof([{ ...v1, status: "changes_requested" }], "old")).toBeNull();
+    expect(reusableProof([{ ...v1, status: "superseded" }], "old")).toBeNull();
+    // An older match never outranks a newer version.
+    expect(
+      reusableProof([v1, { version: 2, status: "pending", snapshot_hash: "new" }], "old"),
+    ).toBeNull();
   });
 
   it("refuses files at every step before approval and payment", () => {

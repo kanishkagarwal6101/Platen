@@ -72,13 +72,13 @@ export async function PATCH(
       await updateAdminProduct(parsedId.data, parsed.data.product);
     }
     if (parsed.data.material) {
-      await updateAdminMaterial(parsed.data.material);
+      await updateAdminMaterial(parsedId.data, parsed.data.material);
     }
     if (parsed.data.option) {
-      await updateAdminOption(parsed.data.option);
+      await updateAdminOption(parsedId.data, parsed.data.option);
     }
     if (parsed.data.tier) {
-      await updateAdminTier(parsed.data.tier);
+      await updateAdminTier(parsedId.data, parsed.data.tier);
     }
     return NextResponse.json({ ok: true });
   } catch (error) {

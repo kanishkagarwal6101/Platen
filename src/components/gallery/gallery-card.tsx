@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ProductArt, productGlow } from "@/components/gallery/product-art";
+import { ProductArt, PRODUCT_GLOW } from "@/components/gallery/product-art";
 import {
   makeLikeThisHref,
   sampleWorkCaption,
@@ -14,7 +14,7 @@ export function GalleryCard({ item }: { item: GalleryItemView }) {
     <article className="glass lift flex h-full flex-col overflow-hidden p-2">
       <div
         className="relative flex h-64 items-center justify-center pt-7 overflow-hidden rounded-[18px]"
-        style={{ background: productGlow(item.specs.productSlug) }}
+        style={{ background: PRODUCT_GLOW }}
       >
         <ProductArt
           slug={item.specs.productSlug}

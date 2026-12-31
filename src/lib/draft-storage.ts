@@ -22,6 +22,11 @@ export const draftSchema = z.object({
   placeholders: z.record(z.string(), z.string()),
   artworkSource: z.enum(["designer", "upload"]),
   templateId: z.string().nullable(),
+  /** Uploaded file and logo sizes, so a reload does not lose them. */
+  artworkAssetId: z.string().uuid().nullable().optional(),
+  assets: z
+    .record(z.string(), z.object({ widthPx: z.number(), heightPx: z.number() }))
+    .optional(),
   updatedAt: z.string(),
 });
 
@@ -50,6 +55,8 @@ export function writeLocalDraft(draft: {
   placeholders: Record<string, string>;
   artworkSource: "designer" | "upload";
   templateId: string | null;
+  artworkAssetId: string | null;
+  assets: Record<string, { widthPx: number; heightPx: number }>;
 }): void {
   const payload: LocalDraft = {
     ...draft,

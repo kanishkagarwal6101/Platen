@@ -4,6 +4,7 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import type { Design } from "@/core/layout/design";
 import { contactSheetPicks } from "@/core/csv/contact-sheet";
 import type { IncludedCsvRow } from "@/core/csv/validate";
+import type { PrintImages } from "@/server/rendering/print-images";
 import { renderProofPng } from "@/server/proofs/render-proof";
 
 const THUMB_WIDTH_PX = 280;
@@ -18,6 +19,7 @@ export async function renderContactSheetPng(args: {
   bleedMm: number;
   safeMm: number;
   colourMode: "cmyk" | "mono";
+  images?: PrintImages;
 }): Promise<{ pngBytes: Uint8Array; picks: ReturnType<typeof contactSheetPicks> }> {
   const picks = contactSheetPicks(args.rows, args.fields);
   const thumbs: { label: string; png: Uint8Array }[] = [];
@@ -33,6 +35,7 @@ export async function renderContactSheetPng(args: {
       safeMm: args.safeMm,
       colourMode: args.colourMode,
       fields: row.values,
+      images: args.images,
     });
     const reason =
       pick.reason === "longest" && pick.field
@@ -50,6 +53,7 @@ export async function renderContactSheetPng(args: {
       bleedMm: args.bleedMm,
       safeMm: args.safeMm,
       colourMode: args.colourMode,
+      images: args.images,
     });
     return { pngBytes: fallback.pngBytes, picks };
   }
